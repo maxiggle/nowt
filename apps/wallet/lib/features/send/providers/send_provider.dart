@@ -1,66 +1,42 @@
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
 import 'package:wallet/core/config/env.dart';
+import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/send/providers/send_state.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/services/hardware_wrapped_signer.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 import 'package:wallet/shared/utilities/insufficient_funds_message.dart';
 
-enum SendStage { editing, estimating, reviewing, sending, confirmed }
-
-/// A checked send waiting for the user's approval: what the preview shows
-/// and the messages the signature commits to.
-class PendingSend {
-  const PendingSend({
-    required this.recipientAddress,
-    required this.amountInUgnot,
-    required this.remainingDailyLimitInUgnot,
-    required this.storageDepositInUgnot,
-    required this.messages,
-  });
-
-  final String recipientAddress;
-  final int amountInUgnot;
-
-  /// What the vault's daily limit had left before this send.
-  final int remainingDailyLimitInUgnot;
-
-  /// What the chain locks from the wallet for the spend the vault records.
-  final int storageDepositInUgnot;
-
-  int get remainingDailyLimitAfterSendInUgnot =>
-      remainingDailyLimitInUgnot - amountInUgnot;
-
-  /// The vault's `Deposit` and `Withdraw` calls, each capped at its storage
-  /// deposit.
-  final List<TransactionMessage> messages;
-}
+final NotifierProvider<SendNotifier, SendState> sendProvider =
+    NotifierProvider.autoDispose<SendNotifier, SendState>(
+      SendNotifier.new,
+    );
 
 /// Sending ugnot: fill in, review the preview with its estimated fee,
 /// approve with biometrics.
 ///
 /// Every send passes through the wallet's vault in [Env.vaultPackagePath], so
 /// the realm enforces the daily limit on chain.
-class SendViewModel extends ChangeNotifier {
-  SendViewModel({
-    required this.publicKey,
-    required GnowtStore seedStore,
-    required GnoRpcClient rpcClient,
-  }) : _seedStore = seedStore,
-       _rpcClient = rpcClient;
+class SendNotifier extends Notifier<SendState> {
+  late WalletReady _wallet;
+  late GnowtStore _seedStore;
+  late GnoRpcClient _rpcClient;
 
-  final Uint8List publicKey;
-  final GnowtStore _seedStore;
-  final GnoRpcClient _rpcClient;
-
-  late final String senderAddress = deriveAddressFromPublicKey(publicKey);
-
-  SendStage stage = SendStage.editing;
-  String? errorMessage;
-  PendingSend? pendingSend;
-  TransactionFee? fee;
-  ConfirmedTransaction? confirmedTransaction;
+  // Read here, not while sending: a send goes on after its screen closes,
+  // when the providers can no longer be read.
+  @override
+  SendState build() {
+    _wallet = ref.watch(readyWalletProvider);
+    _seedStore = ref.watch(seedStoreProvider);
+    _rpcClient = ref.watch(rpcClientProvider);
+    return const SendEditing();
+  }
 
   /// Checks the send and estimates its fee, so the preview shows only a
   /// send the chain would accept.
@@ -71,55 +47,59 @@ class SendViewModel extends ChangeNotifier {
     final trimmedRecipientAddress = recipientAddress.trim();
     final amountInUgnot = parseGnotAmountToUgnot(gnotAmountText);
     if (!isValidAddress(trimmedRecipientAddress)) {
-      errorMessage =
-          'That is not a valid gno.land address. Check it for typos.';
-    } else if (amountInUgnot == null || amountInUgnot == 0) {
-      errorMessage = 'Enter an amount in GNOT, such as 1.5.';
-    } else {
-      stage = SendStage.estimating;
-      errorMessage = null;
-      notifyListeners();
-      try {
-        pendingSend = await _checkSend(
-          recipientAddress: trimmedRecipientAddress,
-          amountInUgnot: amountInUgnot,
-        );
-        stage = SendStage.reviewing;
-      } on Exception catch (exception) {
-        errorMessage = _describeSendFailure(exception);
-        stage = SendStage.editing;
-      }
+      state = const SendEditing(
+        errorMessage:
+            'That is not a valid gno.land address. Check it for typos.',
+      );
+      return;
     }
-    notifyListeners();
+    if (amountInUgnot == null || amountInUgnot == 0) {
+      state = const SendEditing(
+        errorMessage: 'Enter an amount in GNOT, such as 1.5.',
+      );
+      return;
+    }
+    state = const SendEditing(isEstimating: true);
+    try {
+      _showIfOpen(
+        SendReviewing(
+          await _checkSend(
+            recipientAddress: trimmedRecipientAddress,
+            amountInUgnot: amountInUgnot,
+          ),
+        ),
+      );
+    } on Exception catch (exception) {
+      _showIfOpen(SendEditing(errorMessage: _describeSendFailure(exception)));
+    }
   }
 
-  void editSend() {
-    stage = SendStage.editing;
-    errorMessage = null;
-    notifyListeners();
-  }
+  void editSend() => state = const SendEditing();
 
   /// Signs the reviewed send after a biometric prompt and broadcasts it.
   Future<void> approveAndSend() async {
-    final send = pendingSend!;
-    stage = SendStage.sending;
-    errorMessage = null;
-    notifyListeners();
+    final reviewed = state;
+    if (reviewed is! SendReviewing) return;
+    final send = reviewed.pendingSend;
+    state = SendReviewing(send, isSending: true);
     try {
       final transactionHash = await signAndSubmitTransaction(
-        Transaction(messages: send.messages, fee: fee!),
+        Transaction(messages: send.messages, fee: send.fee),
         rpcClient: _rpcClient,
         seedStore: _seedStore,
-        publicKey: publicKey,
+        publicKey: _wallet.publicKey,
         promptReason: 'Send ${formatUgnotAsGnot(send.amountInUgnot)} GNOT',
       );
-      confirmedTransaction = await _waitForConfirmation(transactionHash);
-      stage = SendStage.confirmed;
+      _showIfOpen(SendConfirmed(await _waitForConfirmation(transactionHash)));
     } on Exception catch (exception) {
-      errorMessage = _describeSendFailure(exception);
-      stage = SendStage.reviewing;
+      _showIfOpen(
+        SendReviewing(send, errorMessage: _describeSendFailure(exception)),
+      );
     }
-    notifyListeners();
+  }
+
+  void _showIfOpen(SendState nextState) {
+    if (ref.mounted) state = nextState;
   }
 
   // Once the send is signed, no answer does not mean it was not sent.
@@ -143,6 +123,7 @@ class SendViewModel extends ChangeNotifier {
     required int amountInUgnot,
   }) async {
     await ensureNodeServesOnyx(_rpcClient);
+    final senderAddress = _wallet.address;
     await _rpcClient.fetchAccount(senderAddress);
     final vault = await _rpcClient.fetchVault(
       Env.vaultPackagePath,
@@ -157,13 +138,14 @@ class SendViewModel extends ChangeNotifier {
       ownerAddress: senderAddress,
       recipientAddress: recipientAddress,
       amountInUgnot: amountInUgnot,
-    ).estimateFundedTransaction(_rpcClient, publicKey: publicKey);
-    fee = funded.fee;
+    ).estimateFundedTransaction(_rpcClient, publicKey: _wallet.publicKey);
     return PendingSend(
+      senderAddress: senderAddress,
       recipientAddress: recipientAddress,
       amountInUgnot: amountInUgnot,
       remainingDailyLimitInUgnot: vault.remainingDailyLimitInUgnot,
       storageDepositInUgnot: funded.storageDepositInUgnot,
+      fee: funded.fee,
       messages: funded.messages,
     );
   }

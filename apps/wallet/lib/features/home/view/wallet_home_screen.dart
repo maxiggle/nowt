@@ -1,71 +1,39 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
-import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/features/home/view_model/wallet_balance_view_model.dart';
+import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/send/view/send_screen.dart';
-import 'package:wallet/features/send/view_model/send_view_model.dart';
-import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/widgets/copyable_address.dart';
 
-class WalletHomeScreen extends StatefulWidget {
-  const WalletHomeScreen({
-    required this.walletSetup,
-    required this.seedStore,
-    required this.rpcClient,
-    super.key,
-  });
-
-  final WalletSetupViewModel walletSetup;
-  final GnowtStore seedStore;
-  final GnoRpcClient rpcClient;
+class WalletHomeScreen extends ConsumerStatefulWidget {
+  const WalletHomeScreen({super.key});
 
   @override
-  State<WalletHomeScreen> createState() => _WalletHomeScreenState();
+  ConsumerState<WalletHomeScreen> createState() => _WalletHomeScreenState();
 }
 
-class _WalletHomeScreenState extends State<WalletHomeScreen> {
-  late final _walletBalance = WalletBalanceViewModel(
-    rpcClient: widget.rpcClient,
-    address: widget.walletSetup.address!,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_walletBalance.refreshBalance());
-  }
-
-  @override
-  void dispose() {
-    _walletBalance.dispose();
-    super.dispose();
-  }
-
+class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('gnowt')),
     body: RefreshIndicator(
-      onRefresh: _walletBalance.refreshBalance,
+      onRefresh: _refreshBalance,
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Text('Balance', style: Theme.of(context).textTheme.labelLarge),
-          ListenableBuilder(
-            listenable: _walletBalance,
-            builder: (context, _) => _buildBalance(context),
-          ),
+          _buildBalance(context, ref.watch(walletBalanceProvider)),
           const SizedBox(height: 16),
-          CopyableAddress(address: widget.walletSetup.address!),
+          CopyableAddress(address: ref.watch(readyWalletProvider).address),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: () => _openSendScreen(context),
+            onPressed: _openSendScreen,
             child: const Text('Send GNOT'),
           ),
           const SizedBox(height: 8),
           TextButton(
-            onPressed: () => _confirmWalletRemoval(context),
+            onPressed: _confirmWalletRemoval,
             child: const Text('Remove wallet from this phone'),
           ),
         ],
@@ -73,24 +41,26 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
     ),
   );
 
-  Widget _buildBalance(BuildContext context) {
-    final balanceInUgnot = _walletBalance.balanceInUgnot;
-    final errorMessage = _walletBalance.errorMessage;
-    if (errorMessage != null) {
+  Widget _buildBalance(
+    BuildContext context,
+    AsyncValue<WalletBalance> walletBalance,
+  ) {
+    if (walletBalance.hasError) {
       return Text(
-        errorMessage,
+        balanceErrorMessage,
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       );
     }
-    if (balanceInUgnot == null) {
+    final balance = walletBalance.value;
+    if (balance == null) {
       return Text('…', style: Theme.of(context).textTheme.headlineMedium);
     }
-    final vault = _walletBalance.vault;
+    final vault = balance.vault;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${formatUgnotAsGnot(balanceInUgnot)} GNOT',
+          '${formatUgnotAsGnot(balance.balanceInUgnot)} GNOT',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         Text(
@@ -105,22 +75,24 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
     );
   }
 
-  Future<void> _openSendScreen(BuildContext context) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SendScreen(
-          sendViewModel: SendViewModel(
-            publicKey: widget.walletSetup.publicKey!,
-            seedStore: widget.seedStore,
-            rpcClient: widget.rpcClient,
-          ),
-        ),
-      ),
-    );
-    await _walletBalance.refreshBalance();
+  Future<void> _refreshBalance() async {
+    try {
+      ref.invalidate(walletBalanceProvider);
+      await ref.read(walletBalanceProvider.future);
+    } on Exception catch (exception) {
+      // The screen shows what failed; this only ends the refresh.
+      debugPrint('Could not refresh the balance: $exception');
+    }
   }
 
-  Future<void> _confirmWalletRemoval(BuildContext context) async {
+  Future<void> _openSendScreen() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SendScreen()),
+    );
+    if (mounted) await _refreshBalance();
+  }
+
+  Future<void> _confirmWalletRemoval() async {
     final isRemovalConfirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -140,6 +112,8 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
         ],
       ),
     );
-    if (isRemovalConfirmed ?? false) await widget.walletSetup.removeWallet();
+    if ((isRemovalConfirmed ?? false) && mounted) {
+      await ref.read(walletSetupProvider.notifier).removeWallet();
+    }
   }
 }

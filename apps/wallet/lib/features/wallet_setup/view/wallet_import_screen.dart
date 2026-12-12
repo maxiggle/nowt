@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/network/onyx_network.dart';
-import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/features/wallet_setup/widgets/copyable_address.dart';
 
-class WalletImportScreen extends StatefulWidget {
-  const WalletImportScreen({required this.walletSetup, super.key});
-
-  final WalletSetupViewModel walletSetup;
+class WalletImportScreen extends ConsumerStatefulWidget {
+  const WalletImportScreen({super.key});
 
   @override
-  State<WalletImportScreen> createState() => _WalletImportScreenState();
+  ConsumerState<WalletImportScreen> createState() => _WalletImportScreenState();
 }
 
-class _WalletImportScreenState extends State<WalletImportScreen> {
+class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
   final _recoveryPhraseController = TextEditingController();
+
+  WalletSetupNotifier get _walletSetup =>
+      ref.read(walletSetupProvider.notifier);
 
   @override
   void dispose() {
@@ -25,23 +28,21 @@ class _WalletImportScreenState extends State<WalletImportScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Import wallet')),
-    body: ListenableBuilder(
-      listenable: widget.walletSetup,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          if (widget.walletSetup.setupProgress case final progress?)
-            _buildProgressCard(progress)
-          else if (widget.walletSetup.addressAwaitingVault case final address?)
-            _buildVaultFailureCard(address)
-          else
-            ..._buildRecoveryPhraseForm(),
-        ],
-      ),
+    body: ListView(
+      padding: const EdgeInsets.all(24),
+      children: switch (ref.watch(walletSetupProvider)) {
+        WalletMissing(:final importErrorMessage) => _buildRecoveryPhraseForm(
+          importErrorMessage,
+        ),
+        WalletImporting(:final progress) => [_buildProgressCard(progress)],
+        final WalletAwaitingVault wallet => [_buildVaultFailureCard(wallet)],
+        // The app shows another screen in these.
+        WalletLoading() || WalletReady() => const [],
+      },
     ),
   );
 
-  List<Widget> _buildRecoveryPhraseForm() => [
+  List<Widget> _buildRecoveryPhraseForm(String? importErrorMessage) => [
     const Text(
       'Enter your recovery phrase. Its seed is stored encrypted by '
       "this phone's secure hardware and unlocked with biometrics for "
@@ -66,14 +67,14 @@ class _WalletImportScreenState extends State<WalletImportScreen> {
       decoration: InputDecoration(
         border: const OutlineInputBorder(),
         labelText: 'Recovery phrase',
-        errorText: widget.walletSetup.importErrorMessage,
+        errorText: importErrorMessage,
         errorMaxLines: 3,
       ),
     ),
     const SizedBox(height: 16),
     FilledButton(
       onPressed: () =>
-          widget.walletSetup.importWallet(_recoveryPhraseController.text),
+          _walletSetup.importWallet(_recoveryPhraseController.text),
       child: const Text('Import'),
     ),
   ];
@@ -96,7 +97,7 @@ class _WalletImportScreenState extends State<WalletImportScreen> {
     ),
   );
 
-  Widget _buildVaultFailureCard(String address) => Card(
+  Widget _buildVaultFailureCard(WalletAwaitingVault wallet) => Card(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -108,17 +109,17 @@ class _WalletImportScreenState extends State<WalletImportScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            widget.walletSetup.vaultSetupErrorMessage!,
+            wallet.errorMessage,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
-          CopyableAddress(address: address),
+          CopyableAddress(address: wallet.address),
           const SizedBox(height: 8),
           FilledButton(
-            onPressed: widget.walletSetup.openVault,
+            onPressed: _walletSetup.openVault,
             child: const Text('Retry'),
           ),
           TextButton(
-            onPressed: widget.walletSetup.discardWalletAwaitingVault,
+            onPressed: _walletSetup.discardWalletAwaitingVault,
             child: const Text('Use a different recovery phrase'),
           ),
         ],

@@ -62,6 +62,9 @@ class FakeGnoRpcClient implements GnoRpcClient {
   final submittedTransactionHash = Uint8List.fromList([0xab, 0x01]);
   bool isConfirmationSlow = false;
 
+  /// Holds back the answer to a submission until it completes.
+  Future<void>? submissionAnswer;
+
   /// Fails the next submission after the node received the transaction, as
   /// when its answer is lost.
   RpcRequestException? nextSubmissionFailure;
@@ -98,6 +101,7 @@ class FakeGnoRpcClient implements GnoRpcClient {
   @override
   Future<Uint8List> submitTransaction(Uint8List transactionBytes) async {
     submittedTransactions.add(transactionBytes);
+    if (submissionAnswer case final answer?) await answer;
     final submissionFailure = nextSubmissionFailure;
     nextSubmissionFailure = null;
     if (submissionFailure != null) throw submissionFailure;
