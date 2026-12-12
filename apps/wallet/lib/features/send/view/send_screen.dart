@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/config/env.dart';
+import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/features/send/providers/send_provider.dart';
 import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
@@ -80,7 +81,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     return [
       Text(
         'Check before approving',
-        style: Theme.of(context).textTheme.titleMedium,
+        style: AppTextStyles.titleMedium(context),
       ),
       const _PreviewRow(label: 'Network', value: Env.chainId),
       _PreviewRow(label: 'From', value: send.senderAddress),
@@ -126,7 +127,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     ConfirmedTransaction confirmedTransaction,
   ) {
     return [
-      Text('Sent', style: Theme.of(context).textTheme.titleMedium),
+      Text('Sent', style: AppTextStyles.titleMedium(context)),
       _PreviewRow(
         label: 'Transaction hash',
         value: encodeHexUppercase(confirmedTransaction.transactionHash),
@@ -155,7 +156,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       padding: const EdgeInsets.only(top: 16),
       child: Text(
         errorMessage,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
+        style: AppTextStyles.error(context),
       ),
     );
   }
@@ -173,7 +174,7 @@ class _PreviewRow extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        Text(label, style: AppTextStyles.labelLarge(context)),
         SelectableText(value),
       ],
     ),

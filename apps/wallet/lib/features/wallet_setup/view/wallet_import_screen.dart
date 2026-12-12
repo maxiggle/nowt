@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/features/wallet_setup/widgets/copyable_address.dart';
@@ -88,7 +89,7 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
           const SizedBox(height: 16),
           Text(
             'Wait, we are setting up your wallet',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: AppTextStyles.titleMedium(context),
           ),
           const SizedBox(height: 8),
           Text(progress, textAlign: TextAlign.center),
@@ -105,12 +106,12 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
         children: [
           Text(
             'Your vault is not open yet',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: AppTextStyles.titleMedium(context),
           ),
           const SizedBox(height: 8),
           Text(
             wallet.errorMessage,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            style: AppTextStyles.error(context),
           ),
           CopyableAddress(address: wallet.address),
           const SizedBox(height: 8),
