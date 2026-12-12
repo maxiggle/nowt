@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gno_dart/gno_dart.dart';
-import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/send/view_model/send_view_model.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 
@@ -86,11 +86,11 @@ class _SendScreenState extends State<SendScreen> {
         'Check before approving',
         style: Theme.of(context).textTheme.titleMedium,
       ),
-      const _PreviewRow(label: 'Network', value: onyxChainId),
+      const _PreviewRow(label: 'Network', value: Env.chainId),
       _PreviewRow(label: 'From', value: widget.sendViewModel.senderAddress),
       const _PreviewRow(
         label: 'Realm calls',
-        value: '$vaultPackagePath: Deposit, then Withdraw',
+        value: '${Env.vaultPackagePath}: Deposit, then Withdraw',
       ),
       _PreviewRow(label: 'To', value: send.recipientAddress),
       _PreviewRow(

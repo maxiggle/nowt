@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/send/view_model/send_view_model.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 
@@ -46,7 +46,7 @@ void main() {
       expect(send.remainingDailyLimitAfterSendInUgnot, 8500000);
       final [deposit, withdraw] = send.messages.cast<MsgCall>();
       expect(deposit.callerAddress, testAddress);
-      expect(deposit.packagePath, vaultPackagePath);
+      expect(deposit.packagePath, Env.vaultPackagePath);
       expect(deposit.functionName, 'Deposit');
       expect(deposit.sendInUgnot, 1500000);
       expect(withdraw.functionName, 'Withdraw');

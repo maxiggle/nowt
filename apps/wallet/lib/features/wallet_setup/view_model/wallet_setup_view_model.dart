@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:wallet/core/config/env.dart';
 import 'package:wallet/core/network/onyx_network.dart';
 import 'package:wallet/services/hardware_wrapped_signer.dart';
 import 'package:wallet/services/public_key_storage.dart';
@@ -109,7 +110,10 @@ class WalletSetupViewModel extends ChangeNotifier {
       _showProgress('Checking your vault on onyx-1');
       await ensureNodeServesOnyx(_rpcClient);
       // A retry finds the vault an earlier, unconfirmed attempt opened.
-      final vault = await _rpcClient.fetchVault(vaultPackagePath, ownerAddress);
+      final vault = await _rpcClient.fetchVault(
+        Env.vaultPackagePath,
+        ownerAddress,
+      );
       if (vault == null) {
         await _openNewVault(ownerPublicKey, ownerAddress);
       }
@@ -144,16 +148,16 @@ class WalletSetupViewModel extends ChangeNotifier {
     Uint8List ownerPublicKey,
     String ownerAddress,
   ) async {
-    if (ownerAddress == vaultGuardianAddress) {
+    if (ownerAddress == Env.vaultGuardianAddress) {
       throw const _GuardianWalletException();
     }
     await _rpcClient.fetchAccount(ownerAddress);
     _showProgress('Checking your GNOT covers the fee and storage deposit');
     final messages = [
       buildOpenVaultCall(
-        packagePath: vaultPackagePath,
+        packagePath: Env.vaultPackagePath,
         ownerAddress: ownerAddress,
-        guardianAddress: vaultGuardianAddress,
+        guardianAddress: Env.vaultGuardianAddress,
         dailyLimitInUgnot: vaultDailyLimitInUgnot,
       ),
     ];
@@ -212,7 +216,7 @@ String _describeVaultSetupFailure(Exception exception) => switch (exception) {
   BiometricUnavailableException() =>
     'Set up a screen lock and Face ID or a fingerprint, then retry.',
   WrongNetworkException(:final chainId) =>
-    'The node serves $chainId, not $onyxChainId, so your vault cannot be '
+    'The node serves $chainId, not ${Env.chainId}, so your vault cannot be '
         'opened there.',
   TransactionConfirmationTimeoutException() =>
     'Your vault was submitted, but onyx-1 has not confirmed it yet. Retry in '

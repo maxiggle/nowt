@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
 
 import '../../fakes.dart';
@@ -123,7 +123,7 @@ void main() {
       final openVault = rpcClient.simulatedMessages.last as MsgCall;
       expect(openVault.functionName, 'OpenVault');
       expect(openVault.callerAddress, testAddress);
-      expect(openVault.arguments, [vaultGuardianAddress, '10000000']);
+      expect(openVault.arguments, [Env.vaultGuardianAddress, '10000000']);
       expect(openVault.maxDepositInUgnot, 345000);
       expect(seedStore.promptReasons, [
         'Protect your wallet',
