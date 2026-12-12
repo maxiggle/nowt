@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gno_dart/gno_dart.dart';
+import 'package:wallet/core/theme/app_text_styles.dart';
+import 'package:wallet/core/theme/home_colors.dart';
+import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
+import 'package:wallet/features/transfers/models/transfer.dart';
+import 'package:wallet/features/transfers/providers/transfers_provider.dart';
+import 'package:wallet/features/transfers/widgets/transfer_row.dart';
+
+/// What needs the user's attention, then what happened to their GNOT,
+/// latest first.
+class NotificationsScreen extends ConsumerWidget {
+  const NotificationsScreen({required this.onRefresh, super.key});
+
+  final RefreshCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alertMessage = ref.watch(walletAlertProvider);
+    final transfers = ref.watch(transfersProvider);
+    final loadedTransfers = transfers.value ?? const <Transfer>[];
+    return Scaffold(
+      backgroundColor: HomeColors.sheet,
+      appBar: AppBar(
+        backgroundColor: HomeColors.sheet,
+        title: const Text('Notifications'),
+      ),
+      body: RefreshIndicator(
+        color: Colors.black,
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          children: [
+            if (alertMessage != null)
+              _NotificationCard(
+                icon: Icons.priority_high,
+                title: 'Needs your attention',
+                details: alertMessage,
+              ),
+            if (loadedTransfers.isEmpty)
+              MessageCard(describeMissingTransfers(transfers)),
+            for (final transfer in loadedTransfers)
+              _buildTransferNotification(transfer),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTransferNotification(Transfer transfer) {
+    final amount = '${formatUgnotAsGnot(transfer.amountInUgnot)} GNOT';
+    final counterparty = shortenAddress(transfer.counterpartyAddress);
+    final timeSince = describeTimeSince(
+      transfer.confirmedAt,
+      now: DateTime.now(),
+    );
+    return transfer.isReceived
+        ? _NotificationCard(
+            icon: Icons.south_west,
+            title: 'You received $amount',
+            details: 'From $counterparty · $timeSince',
+          )
+        : _NotificationCard(
+            icon: Icons.north_east,
+            title: 'You sent $amount',
+            details: 'To $counterparty · $timeSince',
+          );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({
+    required this.icon,
+    required this.title,
+    required this.details,
+  });
+
+  final IconData icon;
+  final String title;
+  final String details;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: HomeColors.card,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      spacing: 11,
+      children: [
+        CircleAvatar(
+          radius: 24.5,
+          backgroundColor: HomeColors.iconCircle,
+          child: Icon(icon, color: Colors.black, size: 20),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                title,
+                style: AppTextStyles.baseMedium(context),
+              ),
+              Text(
+                details,
+                style: AppTextStyles.smRegular(
+                  context,
+                  color: HomeColors.mutedText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}

@@ -11,6 +11,7 @@ import 'package:wallet/features/home/widgets/home_header.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/home/widgets/send_again_grid.dart';
 import 'package:wallet/features/home/widgets/sent_transfer_chart_card.dart';
+import 'package:wallet/features/notifications/view/notifications_screen.dart';
 import 'package:wallet/features/send/view/scan_address_screen.dart';
 import 'package:wallet/features/send/view/send_screen.dart';
 import 'package:wallet/features/transfers/models/sent_transfer_summary.dart';
@@ -54,7 +55,9 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
               children: [
                 Column(
                   children: [
-                    const HomeHeader(),
+                    HomeHeader(
+                      onOpenNotifications: _openNotifications,
+                    ),
                     HomeActionRow(
                       onSend: _openSendScreen,
                       onScanRecipient: _sendToScannedAddress,
@@ -183,6 +186,12 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
       debugPrint('Could not refresh the wallet: $exception');
     }
   }
+
+  Future<void> _openNotifications() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NotificationsScreen(onRefresh: _refresh),
+    ),
+  );
 
   Future<void> _openTransfers(List<Transfer> transfers) =>
       Navigator.of(context).push(

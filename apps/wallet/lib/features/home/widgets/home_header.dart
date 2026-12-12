@@ -9,7 +9,7 @@ import 'package:wallet/features/home/widgets/green_pill.dart';
 /// The lavender panel with the balance, and the vault's daily limit in the
 /// pill on its lower edge.
 class HomeHeader extends ConsumerWidget {
-  const HomeHeader({super.key});
+  const HomeHeader({required this.onOpenNotifications, super.key});
 
   /// The header's height below the status bar, with the black strip that
   /// holds the lower half of the pill.
@@ -17,9 +17,12 @@ class HomeHeader extends ConsumerWidget {
   static const _panelHeight = 222.0;
   static const _pillStripHeight = 38.0;
 
+  final VoidCallback onOpenNotifications;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final walletBalance = ref.watch(walletBalanceProvider);
+    final hasAlert = ref.watch(walletAlertProvider) != null;
     final statusBarHeight = MediaQuery.paddingOf(context).top;
     return SizedBox(
       height: statusBarHeight + heightBelowStatusBar,
@@ -36,7 +39,7 @@ class HomeHeader extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                _buildGreeting(context),
+                _buildGreeting(context, hasAlert: hasAlert),
                 const SizedBox(height: 10),
                 const _CurrencyChip(),
                 const SizedBox(height: 20),
@@ -62,34 +65,49 @@ class HomeHeader extends ConsumerWidget {
     );
   }
 
-  Widget _buildGreeting(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 32, right: 22),
-    child: Row(
-      children: [
-        Expanded(
-          child: FittedBox(
-            alignment: Alignment.centerLeft,
-            fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(
-                text: 'Hi there! ',
-                children: [
+  Widget _buildGreeting(BuildContext context, {required bool hasAlert}) =>
+      Padding(
+        padding: const EdgeInsets.only(left: 32, right: 22),
+        child: Row(
+          children: [
+            Expanded(
+              child: FittedBox(
+                alignment: Alignment.centerLeft,
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
                   TextSpan(
-                    text: 'Welcome\nto your wallet',
-                    style: AppTextStyles.mdSemiBold(
-                      context,
-                      color: HomeColors.headerMutedText,
-                    ),
+                    text: 'Hi there! ',
+                    children: [
+                      TextSpan(
+                        text: 'Welcome\nto your wallet',
+                        style: AppTextStyles.mdSemiBold(
+                          context,
+                          color: HomeColors.headerMutedText,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                  style: AppTextStyles.mdSemiBold(context),
+                ),
               ),
-              style: AppTextStyles.mdSemiBold(context),
             ),
-          ),
+            _HeaderButton(
+              tooltip: 'Notifications',
+              onPressed: onOpenNotifications,
+              child: Badge(
+                isLabelVisible: hasAlert,
+                backgroundColor: Colors.white,
+                smallSize: 8,
+                child: const Icon(
+                  Icons.notifications,
+                  color: Colors.black,
+                  size: 23,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   Widget _buildBalance(
     BuildContext context,
@@ -152,6 +170,29 @@ class HomeHeader extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.tooltip,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: HomeColors.paleLavender,
+      fixedSize: const Size.square(62),
+    ),
+    icon: child,
+  );
 }
 
 class _CurrencyChip extends StatelessWidget {
