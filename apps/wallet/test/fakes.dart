@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/services/public_key_storage.dart';
@@ -218,4 +221,44 @@ class FakeGnoRpcClient implements GnoRpcClient {
   // Calls a test does not stub fail loudly instead of answering.
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A camera that sees only the codes a test shows it.
+class FakeMobileScannerPlatform extends MobileScannerPlatform {
+  final _captures = StreamController<BarcodeCapture?>.broadcast();
+  MobileScannerException? startFailure;
+  bool isRunning = false;
+
+  void detectCode(String text) =>
+      _captures.add(BarcodeCapture(barcodes: [Barcode(rawValue: text)]));
+
+  @override
+  Stream<BarcodeCapture?> get barcodesStream => _captures.stream;
+
+  @override
+  Stream<TorchState> get torchStateStream => const Stream.empty();
+
+  @override
+  Stream<double> get zoomScaleStateStream => const Stream.empty();
+
+  @override
+  Widget buildCameraView() => const SizedBox.expand();
+
+  @override
+  Future<MobileScannerViewAttributes> start(StartOptions startOptions) async {
+    final startFailure = this.startFailure;
+    if (startFailure != null) throw startFailure;
+    isRunning = true;
+    return const MobileScannerViewAttributes(
+      cameraDirection: CameraFacing.back,
+      currentTorchMode: TorchState.unavailable,
+      size: Size(1080, 1920),
+    );
+  }
+
+  @override
+  Future<void> stop() async => isRunning = false;
+
+  @override
+  Future<void> dispose() async {}
 }

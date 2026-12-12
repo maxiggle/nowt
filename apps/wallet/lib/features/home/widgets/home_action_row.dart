@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/core/theme/home_colors.dart';
 
-/// Send and request.
+/// Send, scan an address to pay, and request.
 class HomeActionRow extends StatelessWidget {
   const HomeActionRow({
     required this.onSend,
+    required this.onScanRecipient,
     required this.onRequest,
     super.key,
   });
@@ -13,6 +14,7 @@ class HomeActionRow extends StatelessWidget {
   static const height = 58.0;
 
   final VoidCallback onSend;
+  final VoidCallback onScanRecipient;
   final VoidCallback onRequest;
 
   @override
@@ -32,6 +34,17 @@ class HomeActionRow extends StatelessWidget {
                 Icon(Icons.arrow_circle_up, size: 23),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Scan an address to send to',
+            onPressed: onScanRecipient,
+            style: IconButton.styleFrom(
+              backgroundColor: HomeColors.lavender,
+              foregroundColor: Colors.black,
+              fixedSize: const Size.square(height),
+              shape: _buttonShape,
+            ),
+            icon: const Icon(Icons.qr_code_scanner, size: 25),
           ),
           Expanded(
             child: _ActionButton(

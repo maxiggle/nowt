@@ -56,10 +56,11 @@ The app has no vault screen.
    stopped.
 3. The home screen shows the GNOT balance and, in the green pill, how much
    more the vault lets the wallet send in any 24 hours. Send opens an empty
-   send and Request shows the wallet's address to copy. The sheet below
-   lists the addresses paid lately, the last 30 days of sends as a curve,
-   and recent activity; pull it up for more, or pull down to refresh the
-   balance and activity.
+   send, the button beside it scans an address from a QR code, and
+   Request shows the wallet's address to copy. The sheet below lists the
+   addresses paid lately, the last 30 days of sends as a curve, and recent
+   activity; pull it up for more, or pull down to refresh the balance and
+   activity.
 4. Send GNOT: enter a `g1` address and an amount, then tap Review. The send
    is one transaction of two vault calls: `Deposit` of the amount from the
    wallet, then `Withdraw` of it to the recipient. A `Withdraw` over the
