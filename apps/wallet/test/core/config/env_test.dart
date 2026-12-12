@@ -14,7 +14,9 @@ void main() {
     expect(settings, [
       'RPC_URL=${Env.rpcUrl}',
       'CHAIN_ID=${Env.chainId}',
+      'INDEXER_URL=${Env.indexerUrl}',
       'VAULT_PACKAGE_PATH=${Env.vaultPackagePath}',
+      'VAULT_REALM_ADDRESS=${Env.vaultRealmAddress}',
       'VAULT_GUARDIAN_ADDRESS=${Env.vaultGuardianAddress}',
     ]);
   });

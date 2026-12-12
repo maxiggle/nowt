@@ -12,7 +12,13 @@ abstract final class Env {
   static const String chainId = _Env.chainId;
 
   @EnviedField()
+  static const String indexerUrl = _Env.indexerUrl;
+
+  @EnviedField()
   static const String vaultPackagePath = _Env.vaultPackagePath;
+
+  @EnviedField()
+  static const String vaultRealmAddress = _Env.vaultRealmAddress;
 
   @EnviedField()
   static const String vaultGuardianAddress = _Env.vaultGuardianAddress;

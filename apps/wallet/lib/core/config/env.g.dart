@@ -14,8 +14,14 @@ final class _Env {
 
   static const String chainId = 'onyx-1';
 
+  static const String indexerUrl =
+      'https://indexer.onyx.testnets.gno.land/graphql/query';
+
   static const String vaultPackagePath =
       'gno.land/r/g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg/vault/v1';
+
+  static const String vaultRealmAddress =
+      'g1d37hdfr5pnyvtskgeltk9uzzzde4ja3z5pzawc';
 
   static const String vaultGuardianAddress =
       'g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg';
