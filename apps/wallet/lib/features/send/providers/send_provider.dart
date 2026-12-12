@@ -163,7 +163,7 @@ String _describeSendFailure(Exception exception) => switch (exception) {
     'Not sent: set up a screen lock and Face ID or a fingerprint first.',
   SeedInvalidatedException() =>
     'Your biometrics changed, so this phone can no longer unlock the wallet. '
-        'Remove it and import your recovery phrase again.',
+        'Reinstall the app and import your recovery phrase again.',
   WrongNetworkException(:final chainId) =>
     'Not sent: the node serves $chainId, not ${Env.chainId}.',
   InsufficientFundsException() =>
@@ -199,8 +199,8 @@ String _describeSendFailure(Exception exception) => switch (exception) {
 };
 
 const _noVaultMessage =
-    'This wallet has no vault, so it cannot send. Remove it from this phone '
-    'and import it again to open one.';
+    'This wallet has no vault, so it cannot send. Reinstall the app '
+    'and import the wallet again to open one.';
 
 String? _describeVaultRefusal({
   required bool isRealmPanic,

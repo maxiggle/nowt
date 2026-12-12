@@ -31,11 +31,6 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
             onPressed: _openSendScreen,
             child: const Text('Send GNOT'),
           ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: _confirmWalletRemoval,
-            child: const Text('Remove wallet from this phone'),
-          ),
         ],
       ),
     ),
@@ -65,8 +60,8 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
         ),
         Text(
           vault == null
-              ? 'This wallet has no vault, so it cannot send. Remove it and '
-                    'import it again to open one.'
+              ? 'This wallet has no vault, so it cannot send. Reinstall the '
+                    'app and import the wallet again to open one.'
               : 'Vault: you can send '
                     '${formatUgnotAsGnot(vault.remainingDailyLimitInUgnot)} '
                     'GNOT more today. The limit counts the last 24 hours.',
@@ -90,30 +85,5 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
       MaterialPageRoute<void>(builder: (_) => const SendScreen()),
     );
     if (mounted) await _refreshBalance();
-  }
-
-  Future<void> _confirmWalletRemoval() async {
-    final isRemovalConfirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove wallet?'),
-        content: const Text(
-          'Its funds can only be recovered with your recovery phrase.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if ((isRemovalConfirmed ?? false) && mounted) {
-      await ref.read(walletSetupProvider.notifier).removeWallet();
-    }
   }
 }
