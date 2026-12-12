@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
+import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/services/public_key_storage.dart';
 
 class FakeGnowtStore implements GnowtStore {
@@ -50,6 +52,20 @@ class FakePublicKeyStorage implements PublicKeyStorage {
 
   @override
   Future<void> deletePublicKey() async => savedPublicKey = null;
+}
+
+class FakeTransferHistoryClient implements TransferHistoryClient {
+  /// Latest first, as the indexer answers.
+  List<Transfer> transfers = [];
+  TransferHistoryException? nextRequestFailure;
+
+  @override
+  Future<List<Transfer>> fetchTransfers(String address) async {
+    final requestFailure = nextRequestFailure;
+    nextRequestFailure = null;
+    if (requestFailure != null) throw requestFailure;
+    return transfers;
+  }
 }
 
 class FakeGnoRpcClient implements GnoRpcClient {

@@ -16,7 +16,10 @@ Identifiers: `app.gnowt.xyz` (iOS bundle ID and Android application ID).
 ## Usage
 
 The app talks to onyx-1 at `https://rpc.apollo-validator.eu/gnoland-onyx/`,
-a public node run by Apollo Validator.
+a public node run by Apollo Validator. It reads past transfers from the
+gno.land team's transaction indexer,
+`https://indexer.onyx.testnets.gno.land/graphql/query`, which therefore sees
+the wallet's address.
 
 Every wallet the app keeps has a vault in the
 [vault realm](../../contracts/vault/README.md) on onyx-1,
@@ -101,7 +104,7 @@ Known limits:
 
 ## Network settings
 
-The node, chain id and vault addresses come from `.env`, which
+The node, indexer, chain id and vault addresses come from `.env`, which
 [`envied`](https://pub.dev/packages/envied) turns into the `Env` class when
 code is generated. `.env` is ignored by Git. The generated
 `lib/core/config/env.g.dart` is committed, so a fresh clone builds and tests
@@ -130,7 +133,9 @@ lib/
   core/                    settings, dependencies, text styles
   services/                signing with the stored seed, public key storage
   shared/utilities/        code that several features use
-  features/<name>/         home, send, wallet_setup
+  features/<name>/         home, send, transfers, wallet_setup
+    data_source/           reads from the network
+    models/                the feature's data
     providers/             the Riverpod state behind its screens
     view/                  screens
     widgets/               parts of its screens
