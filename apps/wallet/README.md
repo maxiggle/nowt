@@ -126,7 +126,7 @@ Both are public, as is everything in the app, so neither may hold a secret.
 lib/
   main.dart                wiring and startup
   app/                     the app widget
-  core/                    settings and dependencies
+  core/                    settings, dependencies, text styles
   services/                signing with the stored seed, public key storage
   shared/utilities/        code that several features use
   features/<name>/         home, send, wallet_setup
