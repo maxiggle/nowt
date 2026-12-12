@@ -98,13 +98,35 @@ Known limits:
   Android emulator with an enrolled fingerprint can run the flow, though its
   keystore is not backed by real hardware.
 
+## Network settings
+
+The node, chain id and vault addresses come from `.env`, which
+[`envied`](https://pub.dev/packages/envied) turns into the `Env` class when
+code is generated. `.env` is ignored by Git. The generated
+`lib/core/config/env.g.dart` is committed, so a fresh clone builds and tests
+without it.
+
+To change a setting, edit `.env.example`, then:
+
+```bash
+cp .env.example .env
+dart run build_runner clean
+dart run build_runner build
+```
+
+Without the clean, `build_runner` does not notice that `.env` changed and
+keeps the old values.
+
+Commit `.env.example` and `env.g.dart` together; a test fails if they differ.
+Both are public, as is everything in the app, so neither may hold a secret.
+
 ## Folder structure
 
 ```
 lib/
   main.dart                wiring and startup
   app/                     the app widget
-  core/                    onyx-1 settings
+  core/                    network settings
   services/                signing with the stored seed, public key storage
   shared/utilities/        code that several features use
   features/<name>/         home, send, wallet_setup

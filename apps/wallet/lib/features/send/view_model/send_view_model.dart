@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:wallet/core/config/env.dart';
 import 'package:wallet/core/network/onyx_network.dart';
 import 'package:wallet/services/hardware_wrapped_signer.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
@@ -39,7 +40,7 @@ class PendingSend {
 /// Sending ugnot: fill in, review the preview with its estimated fee,
 /// approve with biometrics.
 ///
-/// Every send passes through the wallet's vault in [vaultPackagePath], so
+/// Every send passes through the wallet's vault in [Env.vaultPackagePath], so
 /// the realm enforces the daily limit on chain.
 class SendViewModel extends ChangeNotifier {
   SendViewModel({
@@ -143,13 +144,16 @@ class SendViewModel extends ChangeNotifier {
   }) async {
     await ensureNodeServesOnyx(_rpcClient);
     await _rpcClient.fetchAccount(senderAddress);
-    final vault = await _rpcClient.fetchVault(vaultPackagePath, senderAddress);
+    final vault = await _rpcClient.fetchVault(
+      Env.vaultPackagePath,
+      senderAddress,
+    );
     if (vault == null) throw const _NoVaultException();
     if (amountInUgnot > vault.remainingDailyLimitInUgnot) {
       throw _DailyLimitExceededException(vault.remainingDailyLimitInUgnot);
     }
     final funded = await buildVaultSendCalls(
-      packagePath: vaultPackagePath,
+      packagePath: Env.vaultPackagePath,
       ownerAddress: senderAddress,
       recipientAddress: recipientAddress,
       amountInUgnot: amountInUgnot,
@@ -178,7 +182,7 @@ String _describeSendFailure(Exception exception) => switch (exception) {
     'Your biometrics changed, so this phone can no longer unlock the wallet. '
         'Remove it and import your recovery phrase again.',
   WrongNetworkException(:final chainId) =>
-    'Not sent: the node serves $chainId, not $onyxChainId.',
+    'Not sent: the node serves $chainId, not ${Env.chainId}.',
   InsufficientFundsException() =>
     'Not sent: ${describeShortfall(exception, purpose: 'this send')}',
   _NoVaultException() => _noVaultMessage,
