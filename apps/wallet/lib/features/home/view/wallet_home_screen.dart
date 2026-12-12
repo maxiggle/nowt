@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/src/copyable_address.dart';
-import 'package:wallet/src/send_screen.dart';
-import 'package:wallet/src/send_view_model.dart';
-import 'package:wallet/src/wallet_balance_view_model.dart';
-import 'package:wallet/src/wallet_setup_view_model.dart';
+import 'package:wallet/features/home/view_model/wallet_balance_view_model.dart';
+import 'package:wallet/features/send/view/send_screen.dart';
+import 'package:wallet/features/send/view_model/send_view_model.dart';
+import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
+import 'package:wallet/features/wallet_setup/widgets/copyable_address.dart';
 
 class WalletHomeScreen extends StatefulWidget {
   const WalletHomeScreen({

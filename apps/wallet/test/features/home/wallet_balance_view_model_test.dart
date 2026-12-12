@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
-import 'package:wallet/src/wallet_balance_view_model.dart';
+import 'package:wallet/features/home/view_model/wallet_balance_view_model.dart';
 
-import 'fakes.dart';
-import 'fixtures/test_account.dart';
+import '../../fakes.dart';
+import '../../fixtures/test_account.dart';
 
 void main() {
   late FakeGnoRpcClient rpcClient;

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/src/onyx_network.dart';
+import 'package:wallet/core/network/onyx_network.dart';
 
 /// Signs with the seed in [GnowtStore], which asks for biometrics with
 /// the given prompt reason on every signature.

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gno_dart/gno_dart.dart';
-import 'package:wallet/src/hex_encoding.dart';
-import 'package:wallet/src/onyx_network.dart';
-import 'package:wallet/src/send_view_model.dart';
+import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/send/view_model/send_view_model.dart';
+import 'package:wallet/shared/utilities/hex_encoding.dart';
 
 class SendScreen extends StatefulWidget {
   const SendScreen({required this.sendViewModel, super.key});

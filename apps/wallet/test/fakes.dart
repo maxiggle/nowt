@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/src/public_key_storage.dart';
+import 'package:wallet/services/public_key_storage.dart';
 
 class FakeGnowtStore implements GnowtStore {
   Uint8List? storedSeed;
