@@ -88,8 +88,9 @@ Known limits:
   rolling window instead of naming a reset time.
 - Withdrawals above the limit need the guardian; the app does not request
   them.
+- The app has no way to remove a wallet: uninstall it instead.
 - A wallet imported before vaults were added has no vault and cannot send:
-  remove it and import it again.
+  reinstall the app and import it again.
 - The recovery phrase is a Dart `String` while it is in the import field,
   since a text field can hold nothing else. Only the seed derived from it is
   kept, in bytes that are zeroed after use.
