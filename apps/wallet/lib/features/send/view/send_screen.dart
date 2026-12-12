@@ -8,14 +8,21 @@ import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 
 class SendScreen extends ConsumerStatefulWidget {
-  const SendScreen({super.key});
+  const SendScreen({
+    this.initialRecipientAddress = '',
+    super.key,
+  });
+
+  final String initialRecipientAddress;
 
   @override
   ConsumerState<SendScreen> createState() => _SendScreenState();
 }
 
 class _SendScreenState extends ConsumerState<SendScreen> {
-  final _recipientAddressController = TextEditingController();
+  late final _recipientAddressController = TextEditingController(
+    text: widget.initialRecipientAddress,
+  );
   final _gnotAmountController = TextEditingController();
 
   SendNotifier get _sendNotifier => ref.read(sendProvider.notifier);

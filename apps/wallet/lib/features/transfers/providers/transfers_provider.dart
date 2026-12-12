@@ -12,3 +12,11 @@ final FutureProvider<List<Transfer>> transfersProvider =
           .fetchTransfers(ref.watch(readyWalletProvider).address),
       retry: (_, _) => null,
     );
+
+/// What a list shows in place of [transfers] while it has none.
+String describeMissingTransfers(AsyncValue<List<Transfer>> transfers) =>
+    switch (transfers) {
+      AsyncError() => 'Could not load your activity. Pull down to try again.',
+      AsyncData() => 'No activity yet.',
+      _ => 'Loading your activity…',
+    };
