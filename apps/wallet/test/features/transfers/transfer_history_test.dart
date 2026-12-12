@@ -5,11 +5,59 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
+import 'package:wallet/features/transfers/models/sent_transfer_summary.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
+import 'package:wallet/features/transfers/widgets/transfer_row.dart';
 
 final _now = DateTime.utc(2026, 12, 12, 12);
 
+Transfer _transferAged(
+  Duration age, {
+  int amountInUgnot = 1000000,
+  String recipientAddress = 'g1first',
+  bool isReceived = false,
+}) => Transfer(
+  counterpartyAddress: recipientAddress,
+  amountInUgnot: amountInUgnot,
+  isReceived: isReceived,
+  confirmedAt: _now.subtract(age),
+);
+
 void main() {
+  test('the summary adds up the last 30 days of sends only', () {
+    final summary = SentTransferSummary([
+      _transferAged(const Duration(hours: 1)),
+      _transferAged(const Duration(days: 2), amountInUgnot: 500000),
+      _transferAged(const Duration(days: 29)),
+      _transferAged(const Duration(days: 30)),
+      _transferAged(Duration.zero, isReceived: true),
+    ], now: _now);
+
+    expect(summary.totalInUgnot, 2500000);
+    expect(summary.transferCount, 3);
+    expect(summary.amountsInUgnot, [1000000, ...List.filled(8, 0), 1500000]);
+  });
+
+  test('a send dated after now counts as just sent', () {
+    final summary = SentTransferSummary([
+      _transferAged(const Duration(days: -40)),
+    ], now: _now);
+
+    expect(summary.amountsInUgnot.last, 1000000);
+  });
+
+  test('recent recipients are distinct and latest first', () {
+    final sentTransfers = [
+      for (final address in ['g1first', 'g1second', 'g1first', 'g1third'])
+        _transferAged(Duration.zero, recipientAddress: address),
+    ];
+
+    expect(listRecentRecipients(sentTransfers, maximumCount: 2), [
+      'g1first',
+      'g1second',
+    ]);
+  });
+
   group('fetchTransfers', () {
     const wallet = 'g1wallet';
     const friend = 'g1friend';
@@ -111,5 +159,16 @@ void main() {
         throwsA(isA<TransferHistoryException>()),
       );
     });
+  });
+
+  test('describeTimeSince counts minutes, hours, then days', () {
+    String describeAge(Duration age) =>
+        describeTimeSince(_now.subtract(age), now: _now);
+
+    expect(describeAge(const Duration(seconds: 59)), 'Just now');
+    expect(describeAge(const Duration(minutes: 59)), '59m ago');
+    expect(describeAge(const Duration(hours: 23)), '23h ago');
+    expect(describeAge(const Duration(hours: 47)), '1 day ago');
+    expect(describeAge(const Duration(days: 2)), '2 days ago');
   });
 }
