@@ -98,6 +98,24 @@ Known limits:
   Android emulator with an enrolled fingerprint can run the flow, though its
   keystore is not backed by real hardware.
 
+## Folder structure
+
+```
+lib/
+  main.dart                wiring and startup
+  app/                     the app widget
+  core/                    onyx-1 settings
+  services/                signing with the stored seed, public key storage
+  shared/utilities/        code that several features use
+  features/<name>/         home, send, wallet_setup
+    view_model/            the state behind its screens
+    view/                  screens
+    widgets/               parts of its screens
+test/features/<name>/      tests, by feature
+```
+
+A feature has only the folders it needs.
+
 ## Testing
 
 ```bash

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:gno_dart/gno_dart.dart';
-import 'package:wallet/src/onyx_network.dart';
+import 'package:wallet/core/network/onyx_network.dart';
 
 /// The GNOT an address holds on the network and the state of its vault,
 /// refreshed on request.

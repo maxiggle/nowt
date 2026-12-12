@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/src/hardware_wrapped_signer.dart';
-import 'package:wallet/src/hex_encoding.dart';
-import 'package:wallet/src/insufficient_funds_message.dart';
-import 'package:wallet/src/onyx_network.dart';
+import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/services/hardware_wrapped_signer.dart';
+import 'package:wallet/shared/utilities/hex_encoding.dart';
+import 'package:wallet/shared/utilities/insufficient_funds_message.dart';
 
 enum SendStage { editing, estimating, reviewing, sending, confirmed }
 

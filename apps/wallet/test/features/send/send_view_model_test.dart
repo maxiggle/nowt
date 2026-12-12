@@ -3,12 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/src/hex_encoding.dart';
-import 'package:wallet/src/onyx_network.dart';
-import 'package:wallet/src/send_view_model.dart';
+import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/send/view_model/send_view_model.dart';
+import 'package:wallet/shared/utilities/hex_encoding.dart';
 
-import 'fakes.dart';
-import 'fixtures/test_account.dart';
+import '../../fakes.dart';
+import '../../fixtures/test_account.dart';
 
 const _recipientAddress = 'g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj';
 

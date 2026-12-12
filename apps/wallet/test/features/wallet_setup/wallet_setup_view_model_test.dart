@@ -3,11 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/src/onyx_network.dart';
-import 'package:wallet/src/wallet_setup_view_model.dart';
+import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
 
-import 'fakes.dart';
-import 'fixtures/test_account.dart';
+import '../../fakes.dart';
+import '../../fixtures/test_account.dart';
 
 void main() {
   late FakeGnowtStore seedStore;

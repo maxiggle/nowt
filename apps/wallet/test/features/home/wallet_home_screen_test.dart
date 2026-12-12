@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wallet/src/wallet_home_screen.dart';
-import 'package:wallet/src/wallet_setup_view_model.dart';
+import 'package:wallet/features/home/view/wallet_home_screen.dart';
+import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
 
-import 'fakes.dart';
-import 'fixtures/test_account.dart';
+import '../../fakes.dart';
+import '../../fixtures/test_account.dart';
 
 void main() {
   testWidgets('the copy button puts the address on the clipboard', (

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gno_dart/gno_dart.dart';
-import 'package:wallet/src/copyable_address.dart';
-import 'package:wallet/src/onyx_network.dart';
-import 'package:wallet/src/wallet_setup_view_model.dart';
+import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/wallet_setup/view_model/wallet_setup_view_model.dart';
+import 'package:wallet/features/wallet_setup/widgets/copyable_address.dart';
 
 class WalletImportScreen extends StatefulWidget {
   const WalletImportScreen({required this.walletSetup, super.key});
