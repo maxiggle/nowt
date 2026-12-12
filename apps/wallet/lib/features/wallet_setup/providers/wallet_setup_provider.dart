@@ -1,60 +1,59 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
 import 'package:wallet/core/config/env.dart';
+import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/services/hardware_wrapped_signer.dart';
 import 'package:wallet/services/public_key_storage.dart';
 import 'package:wallet/shared/utilities/insufficient_funds_message.dart';
 
-/// Whether this phone holds a wallet, and importing or removing one.
+final walletSetupProvider =
+    NotifierProvider<WalletSetupNotifier, WalletSetupState>(
+      WalletSetupNotifier.new,
+    );
+
+/// The wallet on this phone, for the screens that only show once it is
+/// ready.
+final readyWalletProvider = Provider<WalletReady>(
+  (ref) => switch (ref.watch(walletSetupProvider)) {
+    final WalletReady wallet => wallet,
+    _ => throw StateError('This phone has no wallet yet.'),
+  },
+);
+
+/// Finds, imports and removes this phone's wallet.
 ///
 /// Importing also opens the wallet's vault, so every send is held to its
 /// daily limit. The wallet is kept only once its vault is open.
-class WalletSetupViewModel extends ChangeNotifier {
-  WalletSetupViewModel({
-    required GnowtStore seedStore,
-    required PublicKeyStorage publicKeyStorage,
-    required GnoRpcClient rpcClient,
-  }) : _seedStore = seedStore,
-       _publicKeyStorage = publicKeyStorage,
-       _rpcClient = rpcClient;
-
-  final GnowtStore _seedStore;
-  final PublicKeyStorage _publicKeyStorage;
-  final GnoRpcClient _rpcClient;
-
-  bool isLoading = true;
-  String? importErrorMessage;
-
-  /// What the import is doing; null while it waits for the user.
-  String? setupProgress;
-
-  /// Why the vault could not be opened, while it waits for a retry.
-  String? vaultSetupErrorMessage;
+class WalletSetupNotifier extends Notifier<WalletSetupState> {
+  late GnowtStore _seedStore;
+  late PublicKeyStorage _publicKeyStorage;
+  late GnoRpcClient _rpcClient;
 
   /// The imported wallet's key while its vault is not open yet.
   Uint8List? _publicKeyAwaitingVault;
 
-  /// Null while no usable wallet is on this phone.
-  Uint8List? publicKey;
+  @override
+  WalletSetupState build() {
+    _seedStore = ref.watch(seedStoreProvider);
+    _publicKeyStorage = ref.watch(publicKeyStorageProvider);
+    _rpcClient = ref.watch(rpcClientProvider);
+    unawaited(_loadWallet());
+    return const WalletLoading();
+  }
 
-  String? get address =>
-      publicKey == null ? null : deriveAddressFromPublicKey(publicKey!);
-
-  /// The address whose vault is not open yet, to fund it before a retry.
-  String? get addressAwaitingVault => _publicKeyAwaitingVault == null
-      ? null
-      : deriveAddressFromPublicKey(_publicKeyAwaitingVault!);
-
-  Future<void> loadWallet() async {
+  Future<void> _loadWallet() async {
     final storedPublicKey = await _publicKeyStorage.loadPublicKey();
     final hasStoredSeed = await _seedStore.hasStoredSeed();
-    publicKey = hasStoredSeed ? storedPublicKey : null;
-    isLoading = false;
-    notifyListeners();
+    state = hasStoredSeed && storedPublicKey != null
+        ? WalletReady(storedPublicKey)
+        : const WalletMissing();
   }
 
   /// Derives the wallet from [recoveryPhrase], stores its seed behind
@@ -68,11 +67,11 @@ class WalletSetupViewModel extends ChangeNotifier {
       validateMnemonic(mnemonicBytes);
     } on InvalidMnemonicException catch (exception) {
       mnemonicBytes.fillRange(0, mnemonicBytes.length, 0);
-      importErrorMessage = _describeInvalidRecoveryPhrase(exception);
-      notifyListeners();
+      state = WalletMissing(
+        importErrorMessage: _describeInvalidRecoveryPhrase(exception),
+      );
       return;
     }
-    importErrorMessage = null;
     _showProgress('Protecting your wallet with biometrics');
 
     final seed = deriveSeedFromMnemonic(mnemonicBytes);
@@ -85,19 +84,18 @@ class WalletSetupViewModel extends ChangeNotifier {
       await _seedStore.storeSeed(seed, promptReason: 'Protect your wallet');
       _publicKeyAwaitingVault = importedPublicKey;
     } on BiometricCancelledException {
-      importErrorMessage = 'Approve with biometrics to protect your wallet.';
+      state = const WalletMissing(
+        importErrorMessage: 'Approve with biometrics to protect your wallet.',
+      );
     } on BiometricUnavailableException {
-      importErrorMessage =
-          'Set up a screen lock and Face ID or a fingerprint first.';
+      state = const WalletMissing(
+        importErrorMessage:
+            'Set up a screen lock and Face ID or a fingerprint first.',
+      );
     } finally {
       seed.fillRange(0, seed.length, 0);
     }
-    if (_publicKeyAwaitingVault == null) {
-      setupProgress = null;
-      notifyListeners();
-      return;
-    }
-    await openVault();
+    if (_publicKeyAwaitingVault != null) await openVault();
   }
 
   /// Opens the vault of the imported wallet, or finds it already open, and
@@ -105,7 +103,6 @@ class WalletSetupViewModel extends ChangeNotifier {
   Future<void> openVault() async {
     final ownerPublicKey = _publicKeyAwaitingVault!;
     final ownerAddress = deriveAddressFromPublicKey(ownerPublicKey);
-    vaultSetupErrorMessage = null;
     try {
       _showProgress('Checking your vault on onyx-1');
       await ensureNodeServesOnyx(_rpcClient);
@@ -119,10 +116,10 @@ class WalletSetupViewModel extends ChangeNotifier {
       }
       await _keepWallet(ownerPublicKey);
     } on Exception catch (exception) {
-      vaultSetupErrorMessage = _describeVaultSetupFailure(exception);
-    } finally {
-      setupProgress = null;
-      notifyListeners();
+      state = WalletAwaitingVault(
+        address: ownerAddress,
+        errorMessage: _describeVaultSetupFailure(exception),
+      );
     }
   }
 
@@ -131,15 +128,13 @@ class WalletSetupViewModel extends ChangeNotifier {
   Future<void> discardWalletAwaitingVault() async {
     await _seedStore.wipeSeed();
     _publicKeyAwaitingVault = null;
-    vaultSetupErrorMessage = null;
-    notifyListeners();
+    state = const WalletMissing();
   }
 
   Future<void> removeWallet() async {
     await _seedStore.wipeSeed();
     await _publicKeyStorage.deletePublicKey();
-    publicKey = null;
-    notifyListeners();
+    state = const WalletMissing();
   }
 
   // Fee and funds are checked before the biometric prompt, so no gas is
@@ -181,14 +176,11 @@ class WalletSetupViewModel extends ChangeNotifier {
 
   Future<void> _keepWallet(Uint8List ownerPublicKey) async {
     await _publicKeyStorage.savePublicKey(ownerPublicKey);
-    publicKey = ownerPublicKey;
     _publicKeyAwaitingVault = null;
+    state = WalletReady(ownerPublicKey);
   }
 
-  void _showProgress(String progress) {
-    setupProgress = progress;
-    notifyListeners();
-  }
+  void _showProgress(String progress) => state = WalletImporting(progress);
 
   Uint8List _derivePublicKeyFromSeed(Uint8List seed) {
     final privateKey = derivePrivateKeyFromSeed(seed);

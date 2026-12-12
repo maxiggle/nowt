@@ -126,11 +126,11 @@ Both are public, as is everything in the app, so neither may hold a secret.
 lib/
   main.dart                wiring and startup
   app/                     the app widget
-  core/                    network settings
+  core/                    settings and dependencies
   services/                signing with the stored seed, public key storage
   shared/utilities/        code that several features use
   features/<name>/         home, send, wallet_setup
-    view_model/            the state behind its screens
+    providers/             the Riverpod state behind its screens
     view/                  screens
     widgets/               parts of its screens
 test/features/<name>/      tests, by feature
@@ -141,13 +141,13 @@ A feature has only the folders it needs.
 ## Testing
 
 ```bash
-flutter test                    # view models
+flutter test                    # providers and screens
 flutter test integration_test   # end-to-end flow on a device
 ```
 
 ### Vault paths run on onyx-1
 
-Run on Dec 9, 2026 with the app's view models against onyx-1, an in-memory
+Run on Dec 9, 2026 with the app's send and setup code against onyx-1, an in-memory
 seed store standing in for biometrics, the public gnodev test1 key and
 throwaway keys (TEST ONLY).
 
@@ -165,4 +165,4 @@ throwaway keys (TEST ONLY).
 | Open a vault for a wallet holding 5 GNOT | Kept after two prompts (seed, then "Open your vault, limited to 10 GNOT a day"), with every progress step shown. Vault open with 10 GNOT left today; the wallet paid 349,483 ugnot in fee and storage deposit. Importing the phrase again kept it without signing. |
 
 A vault not confirmed within 30 seconds cannot be forced on a live chain;
-the view model tests cover it, including a retry that finds the vault.
+the provider tests cover it, including a retry that finds the vault.

@@ -1,47 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/config/env.dart';
-import 'package:wallet/features/send/view_model/send_view_model.dart';
+import 'package:wallet/features/send/providers/send_provider.dart';
+import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 
-class SendScreen extends StatefulWidget {
-  const SendScreen({required this.sendViewModel, super.key});
-
-  final SendViewModel sendViewModel;
+class SendScreen extends ConsumerStatefulWidget {
+  const SendScreen({super.key});
 
   @override
-  State<SendScreen> createState() => _SendScreenState();
+  ConsumerState<SendScreen> createState() => _SendScreenState();
 }
 
-class _SendScreenState extends State<SendScreen> {
+class _SendScreenState extends ConsumerState<SendScreen> {
   final _recipientAddressController = TextEditingController();
   final _gnotAmountController = TextEditingController();
+
+  SendNotifier get _sendNotifier => ref.read(sendProvider.notifier);
 
   @override
   void dispose() {
     _recipientAddressController.dispose();
     _gnotAmountController.dispose();
-    widget.sendViewModel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Send GNOT')),
-    body: ListenableBuilder(
-      listenable: widget.sendViewModel,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(24),
-        children: switch (widget.sendViewModel.stage) {
-          SendStage.editing || SendStage.estimating => _buildSendForm(),
-          SendStage.reviewing || SendStage.sending => _buildPreview(),
-          SendStage.confirmed => _buildConfirmation(),
-        },
-      ),
+    body: ListView(
+      padding: const EdgeInsets.all(24),
+      children: switch (ref.watch(sendProvider)) {
+        final SendEditing editing => _buildSendForm(editing),
+        final SendReviewing reviewing => _buildPreview(reviewing),
+        SendConfirmed(:final confirmedTransaction) => _buildConfirmation(
+          confirmedTransaction,
+        ),
+      },
     ),
   );
 
-  List<Widget> _buildSendForm() => [
+  List<Widget> _buildSendForm(SendEditing editing) => [
     TextField(
       controller: _recipientAddressController,
       autocorrect: false,
@@ -60,34 +60,30 @@ class _SendScreenState extends State<SendScreen> {
         suffixText: 'GNOT',
       ),
     ),
-    _buildErrorMessage(),
+    _buildErrorMessage(editing.errorMessage),
     const SizedBox(height: 16),
     FilledButton(
-      onPressed: _isEstimating
+      onPressed: editing.isEstimating
           ? null
-          : () => widget.sendViewModel.reviewSend(
+          : () => _sendNotifier.reviewSend(
               recipientAddress: _recipientAddressController.text,
               gnotAmountText: _gnotAmountController.text,
             ),
-      child: Text(_isEstimating ? 'Estimating fee…' : 'Review'),
+      child: Text(editing.isEstimating ? 'Estimating fee…' : 'Review'),
     ),
   ];
 
-  bool get _isEstimating => widget.sendViewModel.stage == SendStage.estimating;
-
   // Everything the signature commits to that the user can judge, shown
   // before the biometric prompt: no blind signing.
-  List<Widget> _buildPreview() {
-    final send = widget.sendViewModel.pendingSend!;
-    final fee = widget.sendViewModel.fee!;
-    final isSending = widget.sendViewModel.stage == SendStage.sending;
+  List<Widget> _buildPreview(SendReviewing reviewing) {
+    final SendReviewing(pendingSend: send, :isSending) = reviewing;
     return [
       Text(
         'Check before approving',
         style: Theme.of(context).textTheme.titleMedium,
       ),
       const _PreviewRow(label: 'Network', value: Env.chainId),
-      _PreviewRow(label: 'From', value: widget.sendViewModel.senderAddress),
+      _PreviewRow(label: 'From', value: send.senderAddress),
       const _PreviewRow(
         label: 'Realm calls',
         value: '${Env.vaultPackagePath}: Deposit, then Withdraw',
@@ -100,8 +96,8 @@ class _SendScreenState extends State<SendScreen> {
       _PreviewRow(
         label: 'Network fee',
         value:
-            '${formatUgnotAsGnot(fee.gasFeeInUgnot)} GNOT '
-            '(up to ${fee.gasWanted} gas)',
+            '${formatUgnotAsGnot(send.fee.gasFeeInUgnot)} GNOT '
+            '(up to ${send.fee.gasWanted} gas)',
       ),
       _PreviewRow(
         label: 'Storage deposit, locked by the vault realm',
@@ -113,21 +109,22 @@ class _SendScreenState extends State<SendScreen> {
             '${formatUgnotAsGnot(send.remainingDailyLimitAfterSendInUgnot)} '
             'GNOT',
       ),
-      _buildErrorMessage(),
+      _buildErrorMessage(reviewing.errorMessage),
       const SizedBox(height: 16),
       FilledButton(
-        onPressed: isSending ? null : widget.sendViewModel.approveAndSend,
+        onPressed: isSending ? null : _sendNotifier.approveAndSend,
         child: Text(isSending ? 'Sending…' : 'Approve and send'),
       ),
       TextButton(
-        onPressed: isSending ? null : widget.sendViewModel.editSend,
+        onPressed: isSending ? null : _sendNotifier.editSend,
         child: const Text('Edit'),
       ),
     ];
   }
 
-  List<Widget> _buildConfirmation() {
-    final confirmedTransaction = widget.sendViewModel.confirmedTransaction!;
+  List<Widget> _buildConfirmation(
+    ConfirmedTransaction confirmedTransaction,
+  ) {
     return [
       Text('Sent', style: Theme.of(context).textTheme.titleMedium),
       _PreviewRow(
@@ -152,8 +149,7 @@ class _SendScreenState extends State<SendScreen> {
     ];
   }
 
-  Widget _buildErrorMessage() {
-    final errorMessage = widget.sendViewModel.errorMessage;
+  Widget _buildErrorMessage(String? errorMessage) {
     if (errorMessage == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 16),
