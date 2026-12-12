@@ -11,6 +11,7 @@ import 'package:wallet/features/home/widgets/home_header.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/home/widgets/send_again_grid.dart';
 import 'package:wallet/features/home/widgets/sent_transfer_chart_card.dart';
+import 'package:wallet/features/send/view/scan_address_screen.dart';
 import 'package:wallet/features/send/view/send_screen.dart';
 import 'package:wallet/features/transfers/models/sent_transfer_summary.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
@@ -56,6 +57,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                     const HomeHeader(),
                     HomeActionRow(
                       onSend: _openSendScreen,
+                      onScanRecipient: _sendToScannedAddress,
                       onRequest: _showRequestSheet,
                     ),
                   ],
@@ -188,6 +190,15 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
           builder: (_) => TransfersScreen(transfers: transfers),
         ),
       );
+
+  Future<void> _sendToScannedAddress() async {
+    final address = await Navigator.of(context).push(
+      MaterialPageRoute<String>(builder: (_) => const ScanAddressScreen()),
+    );
+    if (address != null && mounted) {
+      await _openSendScreen(recipientAddress: address);
+    }
+  }
 
   Future<void> _showRequestSheet() async {
     final address = ref.read(readyWalletProvider).address;

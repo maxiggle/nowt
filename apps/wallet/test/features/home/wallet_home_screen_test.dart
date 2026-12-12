@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/app/app.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
@@ -155,6 +156,43 @@ void main() {
 
     expect(find.text(_recipientAddress), findsOneWidget);
     expect(find.text('Review'), findsOneWidget);
+  });
+
+  testWidgets('a scanned address opens a send once', (tester) async {
+    final scanner = FakeMobileScannerPlatform();
+    MobileScannerPlatform.instance = scanner;
+    await pumpHomeScreen(tester);
+    await tester.tap(find.byTooltip('Scan an address to send to'));
+    await tester.pumpAndSettle();
+
+    scanner.detectCode('https://gno.land');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('does not hold a gno.land'), findsOneWidget);
+
+    // The camera keeps reporting a code it sees.
+    scanner
+      ..detectCode(_recipientAddress)
+      ..detectCode(_recipientAddress);
+    await tester.pumpAndSettle();
+    expect(find.text(_recipientAddress), findsOneWidget);
+    expect(find.text('Review'), findsOneWidget);
+    // The scanner stops the camera outside the test's fake clock.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(scanner.isRunning, isFalse);
+  });
+
+  testWidgets('scanning without camera access says what to do', (tester) async {
+    MobileScannerPlatform.instance = FakeMobileScannerPlatform()
+      ..startFailure = const MobileScannerException(
+        errorCode: MobileScannerErrorCode.permissionDenied,
+      );
+    await pumpHomeScreen(tester);
+
+    await tester.tap(find.byTooltip('Scan an address to send to'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Allow it in Settings'), findsOneWidget);
   });
 
   testWidgets('says when the activity cannot be loaded, then retries', (
