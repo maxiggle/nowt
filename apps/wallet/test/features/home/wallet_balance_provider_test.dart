@@ -50,12 +50,12 @@ void main() {
   test('walletBalanceProvider reports an unreachable node', () async {
     rpcClient.nextRequestFailure = const RpcRequestException('offline');
 
-    container.listen(walletBalanceProvider, (_, _) {});
+    container.listen(walletAlertProvider, (_, _) {});
     await expectLater(
       container.read(walletBalanceProvider.future),
       throwsA(isA<RpcRequestException>()),
     );
 
-    expect(container.read(walletBalanceProvider).hasError, isTrue);
+    expect(container.read(walletAlertProvider), balanceErrorMessage);
   });
 }

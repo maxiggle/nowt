@@ -87,7 +87,7 @@ void main() {
     expect(find.text('7.5 GNOT left today'), findsOneWidget);
   });
 
-  testWidgets('shows a missing vault after a refresh', (tester) async {
+  testWidgets('explains a missing vault in notifications', (tester) async {
     await pumpHomeScreen(tester);
     rpcClient.vault = null;
     await tester.fling(
@@ -98,6 +98,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No vault'), findsOneWidget);
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('has no vault'), findsOneWidget);
   });
 
   testWidgets('says when onyx-1 cannot be reached', (tester) async {
@@ -193,6 +196,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Allow it in Settings'), findsOneWidget);
+  });
+
+  testWidgets('notifications list transfers both ways', (tester) async {
+    transferHistoryClient.transfers = [
+      for (final isReceived in [true, false])
+        Transfer(
+          counterpartyAddress: _recipientAddress,
+          amountInUgnot: 2000000,
+          isReceived: isReceived,
+          confirmedAt: DateTime.now().subtract(const Duration(hours: 3)),
+        ),
+    ];
+    await pumpHomeScreen(tester);
+    expect(find.text('+2 GNOT'), findsOneWidget);
+    expect(find.text('-2 GNOT'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('You received 2 GNOT'), findsOneWidget);
+    expect(find.text('From g1us84…njlj · 3h ago'), findsOneWidget);
+    expect(find.text('You sent 2 GNOT'), findsOneWidget);
+    expect(find.text('To g1us84…njlj · 3h ago'), findsOneWidget);
   });
 
   testWidgets('says when the activity cannot be loaded, then retries', (
