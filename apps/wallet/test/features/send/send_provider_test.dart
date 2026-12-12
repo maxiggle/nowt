@@ -261,6 +261,21 @@ void main() {
     );
   });
 
+  test('a second tap on approve does not send twice', () async {
+    await sendNotifier.reviewSend(
+      recipientAddress: _recipientAddress,
+      gnotAmountText: '1.5',
+    );
+
+    await Future.wait([
+      sendNotifier.approveAndSend(),
+      sendNotifier.approveAndSend(),
+    ]);
+
+    expect(seedStore.promptReasons, hasLength(1));
+    expect(rpcClient.submittedTransactions, hasLength(1));
+  });
+
   test('an approved send goes on after its screen closes', () async {
     await sendNotifier.reviewSend(
       recipientAddress: _recipientAddress,

@@ -79,7 +79,8 @@ class SendNotifier extends Notifier<SendState> {
   /// Signs the reviewed send after a biometric prompt and broadcasts it.
   Future<void> approveAndSend() async {
     final reviewed = state;
-    if (reviewed is! SendReviewing) return;
+    // A second tap before the button is disabled must not send twice.
+    if (reviewed is! SendReviewing || reviewed.isSending) return;
     final send = reviewed.pendingSend;
     state = SendReviewing(send, isSending: true);
     try {
