@@ -47,10 +47,13 @@ class SendNotifier extends Notifier<SendState> {
   /// Checks the send and estimates its fee, so the preview shows only a
   /// send the chain would accept.
   ///
-  /// [recipientAddress] is not read when [route] leads to the vault.
+  /// [recipientAddress] is not read when [route] leads to the vault. With
+  /// [mayAskGuardian], a payment above the vault's daily limit becomes a
+  /// request to its guardian instead of an error.
   Future<void> reviewSend({
     required String gnotAmountText,
     String recipientAddress = '',
+    bool mayAskGuardian = false,
   }) async {
     final trimmedRecipientAddress = recipientAddress.trim();
     final amountInUgnot = parseGnotAmountToUgnot(gnotAmountText);
@@ -76,11 +79,17 @@ class SendNotifier extends Notifier<SendState> {
           await _checkSend(
             recipientAddress: trimmedRecipientAddress,
             amountInUgnot: amountInUgnot,
+            mayAskGuardian: mayAskGuardian,
           ),
         ),
       );
     } on Exception catch (exception) {
-      _showIfOpen(SendEditing(errorMessage: _describeSendFailure(exception)));
+      _showIfOpen(
+        SendEditing(
+          errorMessage: _describeSendFailure(exception),
+          canAskGuardian: exception is _DailyLimitExceededException,
+        ),
+      );
     }
   }
 
@@ -130,6 +139,9 @@ class SendNotifier extends Notifier<SendState> {
 
   String _describePromptReason(PendingSend send) {
     final amount = '${formatUgnotAsGnot(send.amountInUgnot)} GNOT';
+    if (send.guardianAddress != null) {
+      return 'Ask your guardian to approve sending $amount';
+    }
     return switch (route) {
       SendRoute.walletToRecipient => 'Send $amount',
       SendRoute.vaultToRecipient => 'Send $amount from your vault',
@@ -143,11 +155,13 @@ class SendNotifier extends Notifier<SendState> {
   Future<PendingSend> _checkSend({
     required String recipientAddress,
     required int amountInUgnot,
+    required bool mayAskGuardian,
   }) async {
     await ensureNodeServesOnyx(_rpcClient);
     final walletAddress = _wallet.address;
     await _rpcClient.fetchAccount(walletAddress);
     int? remainingDailyLimitAfterSendInUgnot;
+    String? guardianAddress;
     if (route != SendRoute.walletToRecipient) {
       final vault = await _rpcClient.fetchVault(
         Env.vaultPackagePath,
@@ -155,9 +169,17 @@ class SendNotifier extends Notifier<SendState> {
       );
       if (vault == null) throw const _NoVaultException();
       if (route == SendRoute.vaultToRecipient) {
-        _ensureVaultAllows(amountInUgnot, vault);
-        remainingDailyLimitAfterSendInUgnot =
-            vault.remainingDailyLimitInUgnot - amountInUgnot;
+        if (amountInUgnot > vault.balanceInUgnot) {
+          throw _VaultBalanceExceededException(vault.balanceInUgnot);
+        }
+        if (amountInUgnot <= vault.remainingDailyLimitInUgnot) {
+          remainingDailyLimitAfterSendInUgnot =
+              vault.remainingDailyLimitInUgnot - amountInUgnot;
+        } else if (mayAskGuardian) {
+          guardianAddress = await _fetchGuardianAddress();
+        } else {
+          throw _DailyLimitExceededException(vault.remainingDailyLimitInUgnot);
+        }
       }
     }
     final funded = await [
@@ -167,6 +189,13 @@ class SendNotifier extends Notifier<SendState> {
           toAddress: recipientAddress,
           amountInUgnot: amountInUgnot,
         ),
+        SendRoute.vaultToRecipient when guardianAddress != null =>
+          buildVaultWithdrawalRequestCall(
+            packagePath: Env.vaultPackagePath,
+            ownerAddress: walletAddress,
+            recipientAddress: recipientAddress,
+            amountInUgnot: amountInUgnot,
+          ),
         SendRoute.vaultToRecipient => buildVaultWithdrawCall(
           packagePath: Env.vaultPackagePath,
           ownerAddress: walletAddress,
@@ -187,20 +216,21 @@ class SendNotifier extends Notifier<SendState> {
           ? null
           : recipientAddress,
       amountInUgnot: amountInUgnot,
+      guardianAddress: guardianAddress,
       remainingDailyLimitAfterSendInUgnot: remainingDailyLimitAfterSendInUgnot,
       storageDepositInUgnot: funded.storageDepositInUgnot,
       fee: funded.fee,
       messages: funded.messages,
     );
   }
-}
 
-void _ensureVaultAllows(int amountInUgnot, Vault vault) {
-  if (amountInUgnot > vault.remainingDailyLimitInUgnot) {
-    throw _DailyLimitExceededException(vault.remainingDailyLimitInUgnot);
-  }
-  if (amountInUgnot > vault.balanceInUgnot) {
-    throw _VaultBalanceExceededException(vault.balanceInUgnot);
+  Future<String> _fetchGuardianAddress() async {
+    final guardianship = await _rpcClient.fetchVaultGuardianship(
+      Env.vaultPackagePath,
+      _wallet.address,
+    );
+    if (guardianship == null) throw const _NoVaultException();
+    return guardianship.guardianAddress;
   }
 }
 
@@ -251,8 +281,8 @@ String _describeSendFailure(Exception exception) => switch (exception) {
         'Not sent: onyx-1 would refuse this send. Check the address and '
             'amount, then try again.',
   _UnconfirmedSendException(:final transactionHash) =>
-    'Your send may have gone through, but onyx-1 has not confirmed it. '
-        'Before sending again, look up transaction '
+    'This may have gone through, but onyx-1 has not confirmed it. '
+        'Before trying again, look up transaction '
         '${encodeHexUppercase(transactionHash)}.',
   // The limit can shrink between the preview and the approval, such as
   // after a send from another phone.

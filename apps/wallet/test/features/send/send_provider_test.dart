@@ -16,6 +16,7 @@ import '../../fakes.dart';
 import '../../fixtures/test_account.dart';
 
 const _recipientAddress = 'g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj';
+const _guardianAddress = 'g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg';
 
 void main() {
   late FakeNowtStore seedStore;
@@ -123,6 +124,65 @@ void main() {
       );
       expect(readEditing().errorMessage, contains('24 hours'));
       expect(rpcClient.simulatedMessages, isEmpty);
+    });
+
+    test('asks the guardian for a payment above the limit', () async {
+      rpcClient.guardianshipsByOwner = {
+        testAddress: const VaultGuardianship(
+          guardianAddress: _guardianAddress,
+          pendingWithdrawals: [],
+        ),
+      };
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '3',
+      );
+      expect(readEditing().canAskGuardian, isTrue);
+
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '3',
+        mayAskGuardian: true,
+      );
+
+      final send = readReviewing().pendingSend;
+      expect(send.guardianAddress, _guardianAddress);
+      expect(send.remainingDailyLimitAfterSendInUgnot, isNull);
+      expect(send.walletTotalInUgnot, 1078);
+      final request = send.messages.single as MsgCall;
+      expect(request.functionName, 'RequestWithdrawal');
+      expect(request.callerAddress, testAddress);
+      expect(request.arguments, [_recipientAddress, '3000000']);
+      expect(seedStore.promptReasons, isEmpty);
+
+      await sendNotifier.approveAndSend();
+
+      expect(readSend(), isA<SendConfirmed>());
+      expect(seedStore.promptReasons, [
+        'Ask your guardian to approve sending 3 GNOT',
+      ]);
+    });
+
+    test('pays at once when the limit allows it after all', () async {
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '1',
+        mayAskGuardian: true,
+      );
+
+      final send = readReviewing().pendingSend;
+      expect(send.guardianAddress, isNull);
+      expect((send.messages.single as MsgCall).functionName, 'Withdraw');
+    });
+
+    test('offers no guardian for more than the vault holds', () async {
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '6',
+      );
+
+      expect(readEditing().errorMessage, contains('your vault holds 5 GNOT'));
+      expect(readEditing().canAskGuardian, isFalse);
     });
 
     test('stops once the daily limit is used up', () async {

@@ -125,6 +125,9 @@ the owner's GNOT or key.
 
 1. When opening the vault, the owner enters or scans their guardian's `g1`
    address. The app refuses the owner's own address and the vault realm's.
+2. When a payment is above what the limit has left, the send screen offers
+   **Ask your guardian**. The request is one `MsgCall` of the realm's
+   `RequestWithdrawal`, previewed and approved like a send. No GNOT moves yet.
 
 | Who holds the key | What they can take from the vault |
 |---|---|
@@ -177,8 +180,7 @@ Known limits:
   someone else to pay into one, so the vault card has no QR code.
 - The app cannot change a vault's limit or guardian after it is opened, nor
   replace a guardian who lost their key. The daily limit still lets the owner move everything out over time.
-- Withdrawals above the limit need the guardian; the app does not request
-  them.
+- The app cannot approve or cancel a request yet.
 - Activity covers the last 100 transactions that moved GNOT to or from the
   wallet or that it made in the vault realm, whichever app sent them. Transactions that move none, such as
   opening the vault, are not listed.

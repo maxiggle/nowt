@@ -188,6 +188,9 @@ class FakeGnoRpcClient implements GnoRpcClient {
     remainingDailyLimitInUgnot: 10000000,
   );
 
+  /// Who guards each owner's vault and what waits for them.
+  Map<String, VaultGuardianship> guardianshipsByOwner = {};
+
   @override
   Uri get rpcUrl => Uri.parse('http://fake-rpc');
 
@@ -292,6 +295,34 @@ class FakeGnoRpcClient implements GnoRpcClient {
         ? '(${vault.balanceInUgnot} int64)'
         : '(${vault.remainingDailyLimitInUgnot} int64)';
   }
+
+  // Describes a vault as the realm's Render does.
+  @override
+  Future<String> renderRealm(String packagePath, {String path = ''}) async {
+    final guardianship = guardianshipsByOwner[path];
+    if (guardianship == null) return '# Vault not found\n';
+    return [
+      '# Vault of $path',
+      '| Guardian | ${guardianship.guardianAddress} |',
+      for (final PendingVaultWithdrawal(
+            :id,
+            :recipientAddress,
+            :amountInUgnot,
+            :requestedAt,
+          )
+          in guardianship.pendingWithdrawals)
+        _renderRow(id, recipientAddress, amountInUgnot, requestedAt),
+    ].join('\n');
+  }
+
+  String _renderRow(
+    int id,
+    String recipientAddress,
+    int amountInUgnot,
+    DateTime requestedAt,
+  ) =>
+      '| $id | $recipientAddress | $amountInUgnot ugnot '
+      '| ${requestedAt.toIso8601String()} |';
 
   @override
   void close() {}

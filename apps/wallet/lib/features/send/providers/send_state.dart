@@ -9,10 +9,17 @@ sealed class SendState {
 }
 
 class SendEditing extends SendState {
-  const SendEditing({this.isEstimating = false, this.errorMessage});
+  const SendEditing({
+    this.isEstimating = false,
+    this.errorMessage,
+    this.canAskGuardian = false,
+  });
 
   final bool isEstimating;
   final String? errorMessage;
+
+  /// Whether the vault's guardian could approve what its limit refused.
+  final bool canAskGuardian;
 }
 
 class SendReviewing extends SendState {
@@ -46,6 +53,7 @@ class PendingSend {
     required this.storageDepositInUgnot,
     required this.fee,
     required this.messages,
+    this.guardianAddress,
   });
 
   final SendRoute route;
@@ -57,8 +65,11 @@ class PendingSend {
   final String? recipientAddress;
   final int amountInUgnot;
 
+  /// Who has to approve before the vault pays, or null when it pays at once.
+  final String? guardianAddress;
+
   /// What the vault's daily limit has left once this is sent, or null when
-  /// the GNOT does not leave the vault.
+  /// the GNOT does not leave the vault or its guardian decides.
   final int? remainingDailyLimitAfterSendInUgnot;
 
   /// What the chain locks from the wallet for what the vault records, or 0
