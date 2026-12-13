@@ -133,6 +133,9 @@ cannot ask for weaker ones. The file does not hold the wallet's address.
 The app makes the key before it asks for biometrics, so the seed is unlocked
 only while it is encrypted.
 
+On Android the app turns off the system's own backup and phone-to-phone copy.
+They would copy the stored seed without the hardware key that opens it.
+
 Known limits:
 
 - A backup is protected by its password alone, not by the phone's hardware or
