@@ -17,7 +17,9 @@ The app talks to onyx-1 at `https://rpc.apollo-validator.eu/gnoland-onyx/`,
 a public node run by Apollo Validator. It reads past transfers from the
 gno.land team's transaction indexer,
 `https://indexer.onyx.testnets.gno.land/graphql/query`, which therefore sees
-the wallet's address.
+the wallet's address. The price of GNOT comes from
+`https://api.onbloc.xyz/v1/prices/gno-land`, which Onbloc serves to its
+explorer, Gnoscan; that request names no address.
 
 The app holds GNOT in two accounts. The user switches between them by swiping
 the card at the top of the home screen, or by tapping the arrow on its edge:
@@ -48,11 +50,16 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
    user approves with biometrics. If onyx-1 does not confirm the vault within
    30 seconds, the next review looks for it before opening another.
 3. The home screen shows one account at a time: its balance, its buttons, and
-   in the sheet below the addresses it paid lately, its last 30 days of sends
-   as a curve, and its recent activity. While the app is open it checks the
+   in the sheet below the addresses it paid lately, the price
+   of GNOT, and its recent activity. While the app is open it checks the
    wallet's balance every 5 seconds and reloads everything when it changed,
    so GNOT that arrives shows up by itself. Pull the sheet up for more, or
    down to reload at once.
+   - The price is what GNOT trades for in US dollars, with its change in 24
+     hours, read every 30 seconds while the app is open. The phone keeps
+     the latest price. Once that is over 2 minutes old, its age replaces the
+     change, as in "Updated 3h ago". With no price stored, the card says "Not
+     available".
    - On the wallet, Send pays an address, the button beside it scans one from
      a QR code, and Request shows the wallet's address as a QR code and as
      text to copy. The code holds the bare `g1` address.
@@ -100,6 +107,9 @@ none.
 
 Known limits:
 
+- The GNOT price is the one on the open market, so it says nothing about the
+  onyx-1 GNOT in the wallet, which has no value. Onbloc does not document the
+  service, so it may change or stop without notice.
 - The vault realm exposes only what the daily limit has left, not when
   each earlier send leaves the 24-hour window, so the app explains the
   rolling window instead of naming a reset time.
@@ -156,8 +166,8 @@ lib/
   core/                    settings, dependencies, text styles, colors
   services/                signing with the stored seed, public key storage
   shared/                  utilities and widgets that several features use
-  features/<name>/         home, notifications, receive, send, transfers,
-                           vault_opening, wallet_setup
+  features/<name>/         gnot_price, home, notifications, receive, send,
+                           transfers, vault_opening, wallet_setup
     data_source/           reads from the network, or kept on the phone
     models/                the feature's data
     providers/             the Riverpod state behind its screens

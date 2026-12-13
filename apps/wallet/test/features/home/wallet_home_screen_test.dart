@@ -7,7 +7,10 @@ import 'package:gnowt_store/gnowt_store.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/app/app.dart';
 import 'package:wallet/core/di/providers.dart';
+import 'package:wallet/features/gnot_price/models/gnot_price.dart';
+import 'package:wallet/features/gnot_price/widgets/gnot_price_summary.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
+import 'package:wallet/features/home/widgets/send_again_grid.dart';
 import 'package:wallet/features/receive/widgets/address_qr_code.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
@@ -22,6 +25,8 @@ const _recipientAddress = 'g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj';
 void main() {
   late FakeGnoRpcClient rpcClient;
   late FakeTransferHistoryClient transferHistoryClient;
+  late FakeGnotPriceClient priceClient;
+  late FakeGnotPriceStorage priceStorage;
   late FakeGnowtStore seedStore;
   late FakePublicKeyStorage publicKeyStorage;
   String? clipboardText;
@@ -32,6 +37,8 @@ void main() {
       ..savedPublicKey = deriveTestPublicKey();
     rpcClient = FakeGnoRpcClient();
     transferHistoryClient = FakeTransferHistoryClient();
+    priceClient = FakeGnotPriceClient();
+    priceStorage = FakeGnotPriceStorage();
     clipboardText = null;
   });
 
@@ -66,6 +73,8 @@ void main() {
           transferHistoryClientProvider.overrideWithValue(
             transferHistoryClient,
           ),
+          gnotPriceClientProvider.overrideWithValue(priceClient),
+          gnotPriceStorageProvider.overrideWithValue(priceStorage),
         ],
         child: const GnowtWalletApp(),
       ),
@@ -142,6 +151,107 @@ void main() {
     await tester.drag(find.byType(PageView), const Offset(300, 0));
     await tester.pumpAndSettle();
     expect(find.text('Request'), findsOneWidget);
+  });
+
+  group('the GNOT price', () {
+    GnotPrice buildPrice({
+      double priceInUsd = 0.0367,
+      double dayChangeInPercent = -13.27,
+      Duration age = Duration.zero,
+    }) => GnotPrice(
+      priceInUsd: priceInUsd,
+      dayChangeInPercent: dayChangeInPercent,
+      updatedAt: DateTime.now().subtract(age),
+    );
+
+    Future<void> waitForNextPriceCheck(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows with its change in a day and is stored', (tester) async {
+      priceClient.price = buildPrice();
+      await pumpHomeScreen(tester);
+
+      expect(find.text(r'$0.0367'), findsOneWidget);
+      expect(find.text('-13.3% in 24h'), findsOneWidget);
+      expect(priceStorage.savedPrice, priceClient.price);
+      expect(
+        tester.getSize(find.byType(GnotPriceSummary)).height,
+        tester.getSize(find.byType(SendAgainGrid)).height,
+      );
+    });
+
+    testWidgets('follows the market while the app is open', (tester) async {
+      priceClient.price = buildPrice();
+      await pumpHomeScreen(tester);
+
+      priceClient.price = buildPrice(priceInUsd: 1.5, dayChangeInPercent: 4);
+      await waitForNextPriceCheck(tester);
+
+      expect(find.text(r'$1.50'), findsOneWidget);
+      expect(find.text('+4.0% in 24h'), findsOneWidget);
+      expect(priceStorage.savedPrice, priceClient.price);
+    });
+
+    testWidgets('shows the stored one with its age when none can be read', (
+      tester,
+    ) async {
+      final storedPrice = buildPrice(age: const Duration(hours: 3));
+      priceStorage.savedPrice = storedPrice;
+      await pumpHomeScreen(tester);
+      expect(find.text(r'$0.0367'), findsOneWidget);
+      expect(find.text('Updated 3h ago'), findsOneWidget);
+      expect(find.textContaining('in 24h'), findsNothing);
+      expect(priceStorage.savedPrice, storedPrice);
+
+      priceClient.price = buildPrice(priceInUsd: 0.04);
+      await waitForNextPriceCheck(tester);
+      expect(find.text(r'$0.0400'), findsOneWidget);
+      expect(find.textContaining('Updated'), findsNothing);
+    });
+
+    testWidgets('shows its age when the service stops updating it', (
+      tester,
+    ) async {
+      priceClient.price = buildPrice(age: const Duration(hours: 5));
+      await pumpHomeScreen(tester);
+
+      expect(find.text('Updated 5h ago'), findsOneWidget);
+    });
+
+    testWidgets('says when there has never been one', (tester) async {
+      await pumpHomeScreen(tester);
+
+      expect(find.text('Not available'), findsOneWidget);
+    });
+
+    testWidgets('is not read in the background', (tester) async {
+      await pumpHomeScreen(tester);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      final requestCount = priceClient.requestCount;
+      await tester.pump(const Duration(minutes: 5));
+      expect(priceClient.requestCount, requestCount);
+
+      priceClient.price = buildPrice();
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(r'$0.0367'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      priceStorage.savedPrice = buildPrice(age: const Duration(days: 12));
+      await pumpHomeScreen(tester, phoneSize: const Size(320, 568));
+
+      expect(find.text('Updated 12 days ago'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('while the app is open', () {
