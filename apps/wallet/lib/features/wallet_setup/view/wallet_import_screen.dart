@@ -5,7 +5,7 @@ import 'package:wallet/core/network/onyx_network.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
-import 'package:wallet/features/wallet_setup/widgets/copyable_address.dart';
+import 'package:wallet/shared/widgets/copyable_address.dart';
 
 class WalletImportScreen extends ConsumerStatefulWidget {
   const WalletImportScreen({super.key});
