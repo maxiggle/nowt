@@ -54,7 +54,8 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
    so GNOT that arrives shows up by itself. Pull the sheet up for more, or
    down to reload at once.
    - On the wallet, Send pays an address, the button beside it scans one from
-     a QR code, and Request shows the wallet's address to copy.
+     a QR code, and Request shows the wallet's address as a QR code and as
+     text to copy. The code holds the bare `g1` address.
    - On the vault, the green pill shows how much more it lets out in any 24
      hours. Send and the scanner pay from the vault, and Add moves GNOT into
      it from the wallet.
@@ -155,8 +156,8 @@ lib/
   core/                    settings, dependencies, text styles, colors
   services/                signing with the stored seed, public key storage
   shared/                  utilities and widgets that several features use
-  features/<name>/         home, notifications, send, transfers, vault_opening,
-                           wallet_setup
+  features/<name>/         home, notifications, receive, send, transfers,
+                           vault_opening, wallet_setup
     data_source/           reads from the network, or kept on the phone
     models/                the feature's data
     providers/             the Riverpod state behind its screens
