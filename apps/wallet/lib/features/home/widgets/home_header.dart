@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/core/theme/home_colors.dart';
+import 'package:wallet/features/guardian/providers/withdrawal_requests_provider.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/home/widgets/account_switch_tab.dart';
 import 'package:wallet/features/home/widgets/green_pill.dart';
@@ -106,7 +107,10 @@ class _AccountCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final walletBalance = ref.watch(walletBalanceProvider);
-    final hasAlert = ref.watch(walletAlertProvider) != null;
+    final hasAlert =
+        ref.watch(walletAlertProvider) != null ||
+        (ref.watch(guardedWithdrawalRequestsProvider).value ?? const [])
+            .isNotEmpty;
     final pillLabel = _isWallet
         ? shortenAddress(ref.watch(readyWalletProvider).address)
         : _describeVaultLimit(walletBalance);

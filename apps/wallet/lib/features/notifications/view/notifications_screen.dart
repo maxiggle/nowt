@@ -5,6 +5,7 @@ import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
 import 'package:wallet/features/backup/widgets/backup_card.dart';
+import 'package:wallet/features/guardian/widgets/withdrawal_request_cards.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/features/transfers/providers/transfers_provider.dart';
@@ -42,6 +43,7 @@ class NotificationsScreen extends ConsumerWidget {
                 title: 'Needs your attention',
                 details: alertMessage,
               ),
+            WithdrawalRequestCards(onRefresh: onRefresh),
             if (isBackedUp != null) BackupCard(isBackedUp: isBackedUp),
             if (transfers.isEmpty)
               MessageCard(describeMissingTransfers(history)),

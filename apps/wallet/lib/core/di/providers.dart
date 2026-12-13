@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
+import 'package:wallet/features/guardian/data_source/guarded_vault_client.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/services/backup_file_picker.dart';
 import 'package:wallet/services/backup_record_storage.dart';
@@ -30,6 +31,10 @@ final rpcClientProvider = Provider<GnoRpcClient>(
 
 final transferHistoryClientProvider = Provider<TransferHistoryClient>(
   (_) => TransferHistoryClient(Uri.parse(Env.indexerUrl)),
+);
+
+final guardedVaultClientProvider = Provider<GuardedVaultClient>(
+  (_) => GuardedVaultClient(Uri.parse(Env.indexerUrl)),
 );
 
 final gnotPriceClientProvider = Provider<GnotPriceClient>(

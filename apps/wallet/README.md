@@ -128,12 +128,28 @@ the owner's GNOT or key.
 2. When a payment is above what the limit has left, the send screen offers
    **Ask your guardian**. The request is one `MsgCall` of the realm's
    `RequestWithdrawal`, previewed and approved like a send. No GNOT moves yet.
+3. The request shows on the guardian's home and notifications screens as
+   **Approve 50 GNOT?**. Its preview lists the recipient, the vault's owner,
+   the amount and the costs, all read from the realm again, and tells the
+   guardian to call the owner first. Approving is one `MsgCall` of
+   `ApproveWithdrawal`, after which the vault pays at once.
+4. Until then the owner sees **Waiting for your guardian**, and can open it to
+   cancel the request (`CancelWithdrawal`).
 
 | Who holds the key | What they can take from the vault |
 |---|---|
 | A thief with the owner's key | up to the daily limit in any 24 hours |
 | A thief with the guardian's key | nothing |
 | Both | everything |
+
+An approved payment does not count against the daily limit. A request locks a
+storage deposit, about 0.16 to 0.19 GNOT on a local chain, and gno.land pays
+it out to whoever ends the request, so an approval can earn the guardian more
+than its fee.
+
+The realm keeps vaults by owner only, so the app asks the transaction indexer
+which vaults were opened with the user as guardian, when it opens and once a
+minute, then reads their requests from the node every 15 seconds.
 
 ### Backup
 
@@ -180,7 +196,10 @@ Known limits:
   someone else to pay into one, so the vault card has no QR code.
 - The app cannot change a vault's limit or guardian after it is opened, nor
   replace a guardian who lost their key. The daily limit still lets the owner move everything out over time.
-- The app cannot approve or cancel a request yet.
+- A guardian cannot decline a request. One they do not approve waits until the
+  owner cancels it.
+- Nothing notifies a guardian while the app is closed, so the owner has to
+  tell them.
 - Activity covers the last 100 transactions that moved GNOT to or from the
   wallet or that used its vault, whichever app sent them, including payments
   a guardian approved. Transactions that move none, such as opening the
@@ -231,9 +250,9 @@ lib/
   services/                signing with the stored seed, backup files, public key
                            storage
   shared/                  utilities and widgets that several features use
-  features/<name>/         backup, gnot_price, home, more, notifications,
-                           receive, send, transfers, vault_opening,
-                           wallet_setup
+  features/<name>/         backup, gnot_price, guardian, home, more,
+                           notifications, receive, send, transfers,
+                           vault_opening, wallet_setup
     data_source/           reads from the network, or kept on the phone
     models/                the feature's data
     providers/             the Riverpod state behind its screens
