@@ -7,9 +7,10 @@ import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/send/providers/send_provider.dart';
 import 'package:wallet/features/send/providers/send_state.dart';
-import 'package:wallet/features/send/view/scan_address_screen.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
+import 'package:wallet/shared/widgets/address_field.dart';
+import 'package:wallet/shared/widgets/field_card.dart';
 import 'package:wallet/shared/widgets/primary_button.dart';
 import 'package:wallet/shared/widgets/transaction_receipt.dart';
 import 'package:wallet/shared/widgets/transaction_step.dart';
@@ -76,7 +77,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           _buildRecipientField(),
           const SizedBox(height: 8),
         ],
-        _FieldCard(
+        FieldCard(
           label: 'Amount',
           note: walletBalance == null ? null : _describeFunds(walletBalance),
           child: Row(
@@ -116,8 +117,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     );
   }
 
-  Widget _buildRecipientField() => _FieldCard(
+  Widget _buildRecipientField() => AddressField(
     label: 'Recipient address',
+    controller: _recipientAddressController,
+    autofocus: _isRecipientNeeded,
     buttons: [
       if (_route == SendRoute.vaultToRecipient)
         TextButton(
@@ -127,33 +130,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               .address,
           child: const Text('My wallet'),
         ),
-      IconButton(
-        tooltip: 'Scan the address',
-        onPressed: _scanRecipientAddress,
-        color: Colors.black,
-        style: IconButton.styleFrom(backgroundColor: HomeColors.lavender),
-        icon: const Icon(Icons.qr_code_scanner, size: 21),
-      ),
     ],
-    child: TextField(
-      controller: _recipientAddressController,
-      autofocus: _isRecipientNeeded,
-      autocorrect: false,
-      keyboardType: TextInputType.text,
-      textInputAction: TextInputAction.next,
-      // The whole address stays in view, so the user can check it.
-      minLines: 1,
-      maxLines: 3,
-      cursorColor: HomeColors.green,
-      style: AppTextStyles.baseMedium(context),
-      decoration: InputDecoration.collapsed(
-        hintText: 'g1…',
-        hintStyle: AppTextStyles.baseMedium(
-          context,
-          color: HomeColors.mutedText,
-        ),
-      ),
-    ),
   );
 
   String? _describeFunds(WalletBalance walletBalance) {
@@ -173,13 +150,6 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       recipientAddress: _recipientAddressController.text,
       gnotAmountText: _gnotAmountController.text,
     );
-  }
-
-  Future<void> _scanRecipientAddress() async {
-    final address = await Navigator.of(context).push(
-      MaterialPageRoute<String>(builder: (_) => const ScanAddressScreen()),
-    );
-    if (address != null && mounted) _recipientAddressController.text = address;
   }
 
   // Everything the signature commits to that the user can judge, shown
@@ -311,50 +281,3 @@ String _describeRecipient(PendingSend send) =>
 
 String _formatGnot(int amountInUgnot) =>
     '${formatUgnotAsGnot(amountInUgnot)} GNOT';
-
-/// A field under its label, with buttons to fill it in and a note below.
-class _FieldCard extends StatelessWidget {
-  const _FieldCard({
-    required this.label,
-    required this.child,
-    this.buttons = const [],
-    this.note,
-  });
-
-  final String label;
-  final Widget child;
-  final List<Widget> buttons;
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.fromLTRB(16, buttons.isEmpty ? 16 : 4, 12, 16),
-    decoration: BoxDecoration(
-      color: HomeColors.card,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 6,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyles.smRegular(
-                  context,
-                  color: HomeColors.mutedText,
-                ),
-              ),
-            ),
-            ...buttons,
-          ],
-        ),
-        child,
-        if (note case final note?)
-          Text(note, style: AppTextStyles.smMedium(context)),
-      ],
-    ),
-  );
-}
