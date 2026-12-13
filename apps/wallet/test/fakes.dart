@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nowt_store/nowt_store.dart';
+import 'package:wallet/core/network/indexer_query.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
 import 'package:wallet/features/gnot_price/models/gnot_price.dart';
@@ -112,7 +113,7 @@ class FakeTransferHistoryClient implements TransferHistoryClient {
   /// Latest first, as the indexer answers.
   List<Transfer> transfers = [];
   List<Transfer> vaultTransfers = [];
-  TransferHistoryException? nextRequestFailure;
+  IndexerException? nextRequestFailure;
 
   @override
   Future<TransferHistory> fetchTransferHistory(String address) async {

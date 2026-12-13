@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wallet/core/config/env.dart';
+import 'package:wallet/core/network/indexer_query.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/recent_recipients.dart';
@@ -227,7 +228,7 @@ void main() {
       );
       expect(
         client.fetchTransferHistory(wallet),
-        throwsA(isA<TransferHistoryException>()),
+        throwsA(isA<IndexerException>()),
       );
     });
   });
