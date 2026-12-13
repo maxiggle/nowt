@@ -1,5 +1,8 @@
 import 'package:gno_dart/gno_dart.dart';
 
+/// Which way a send moves the user's GNOT.
+enum SendRoute { walletToRecipient, vaultToRecipient, walletToVault }
+
 /// Where a send is: filling it in, reviewing it, or confirmed.
 sealed class SendState {
   const SendState();
@@ -25,8 +28,9 @@ class SendReviewing extends SendState {
 }
 
 class SendConfirmed extends SendState {
-  const SendConfirmed(this.confirmedTransaction);
+  const SendConfirmed(this.confirmedSend, this.confirmedTransaction);
 
+  final PendingSend confirmedSend;
   final ConfirmedTransaction confirmedTransaction;
 }
 
@@ -34,31 +38,45 @@ class SendConfirmed extends SendState {
 /// and the messages the signature commits to.
 class PendingSend {
   const PendingSend({
-    required this.senderAddress,
+    required this.route,
+    required this.walletAddress,
     required this.recipientAddress,
     required this.amountInUgnot,
-    required this.remainingDailyLimitInUgnot,
+    required this.remainingDailyLimitAfterSendInUgnot,
     required this.storageDepositInUgnot,
     required this.fee,
     required this.messages,
   });
 
-  final String senderAddress;
-  final String recipientAddress;
+  final SendRoute route;
+
+  /// The wallet that signs and pays the costs.
+  final String walletAddress;
+
+  /// Who is paid, or null when [route] is [SendRoute.walletToVault].
+  final String? recipientAddress;
   final int amountInUgnot;
 
-  /// What the vault's daily limit had left before this send.
-  final int remainingDailyLimitInUgnot;
+  /// What the vault's daily limit has left once this is sent, or null when
+  /// the GNOT does not leave the vault.
+  final int? remainingDailyLimitAfterSendInUgnot;
 
-  /// What the chain locks from the wallet for the spend the vault records.
+  /// What the chain locks from the wallet for what the vault records, or 0
+  /// when the send does not call the vault.
   final int storageDepositInUgnot;
 
   final TransactionFee fee;
 
-  int get remainingDailyLimitAfterSendInUgnot =>
-      remainingDailyLimitInUgnot - amountInUgnot;
+  /// The most this send can take from the wallet. A vault pays the amount
+  /// itself, but not the costs.
+  int get walletTotalInUgnot {
+    final costsInUgnot = fee.gasFeeInUgnot + storageDepositInUgnot;
+    return route == SendRoute.vaultToRecipient
+        ? costsInUgnot
+        : amountInUgnot + costsInUgnot;
+  }
 
-  /// The vault's `Deposit` and `Withdraw` calls, each capped at its storage
+  /// What the signature commits to, each vault call capped at its storage
   /// deposit.
   final List<TransactionMessage> messages;
 }

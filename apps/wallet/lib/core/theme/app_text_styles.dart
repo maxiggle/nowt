@@ -10,11 +10,13 @@ class AppTextStyles {
   static const double _mdSize = 17;
   static const double _lgSize = 19;
   static const double _xlSize = 24;
+  static const double _headlineSize = 34;
   static const double _xxlSize = 62;
 
   static const FontWeight _regular = FontWeight.w400;
   static const FontWeight _medium = FontWeight.w500;
   static const FontWeight _semiBold = FontWeight.w600;
+  static const FontWeight _extraBold = FontWeight.w800;
 
   // Built on the theme's body text, so a font set on the theme applies here.
   static TextStyle _baseStyle(
@@ -144,6 +146,16 @@ class AppTextStyles {
 
   static TextStyle xlSemiBold(BuildContext context, {Color? color}) =>
       xl(context, weight: _semiBold, color: color);
+
+  // Headline (34px), for the onboarding and a send's amount
+  static TextStyle headline(BuildContext context, {Color? color}) => _baseStyle(
+    context,
+    fontSize: _headlineSize,
+    letterSpacing: -1.2,
+    weight: _extraBold,
+    color: color,
+    height: 1.02,
+  );
 
   // 2XL (62px)
   static TextStyle xxl(

@@ -60,14 +60,18 @@ class FakePublicKeyStorage implements PublicKeyStorage {
 class FakeTransferHistoryClient implements TransferHistoryClient {
   /// Latest first, as the indexer answers.
   List<Transfer> transfers = [];
+  List<Transfer> vaultTransfers = [];
   TransferHistoryException? nextRequestFailure;
 
   @override
-  Future<List<Transfer>> fetchTransfers(String address) async {
+  Future<TransferHistory> fetchTransferHistory(String address) async {
     final requestFailure = nextRequestFailure;
     nextRequestFailure = null;
     if (requestFailure != null) throw requestFailure;
-    return transfers;
+    return TransferHistory(
+      walletTransfers: transfers,
+      vaultTransfers: vaultTransfers,
+    );
   }
 }
 

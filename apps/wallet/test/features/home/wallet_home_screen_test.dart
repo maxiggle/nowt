@@ -3,12 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
+import 'package:gnowt_store/gnowt_store.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/app/app.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
+import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
+import 'package:wallet/features/wallet_setup/widgets/launch_intro.dart';
 
 import '../../fakes.dart';
 import '../../fixtures/test_account.dart';
@@ -31,9 +34,17 @@ void main() {
     clipboardText = null;
   });
 
-  Future<void> pumpHomeScreen(WidgetTester tester) async {
+  Future<void> pumpHomeScreen(
+    WidgetTester tester, {
+    Size phoneSize = const Size(393, 852),
+    bool isMotionReduced = true,
+  }) async {
+    // The onboarding's drawings loop, so they would never settle.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        FakeAccessibilityFeatures(disableAnimations: isMotionReduced);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     tester.view
-      ..physicalSize = const Size(393, 852)
+      ..physicalSize = phoneSize
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -58,6 +69,11 @@ void main() {
         child: const GnowtWalletApp(),
       ),
     );
+    if (isMotionReduced) await tester.pumpAndSettle();
+  }
+
+  Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
   }
 
@@ -74,33 +90,247 @@ void main() {
     expect(find.text('Address copied'), findsOneWidget);
   });
 
-  testWidgets('shows the balance and what the vault lets it send', (
+  Future<void> swipeToVault(WidgetTester tester) async {
+    await tester.drag(find.byType(PageView), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('swiping the card switches between wallet and vault', (
     tester,
   ) async {
     rpcClient
       ..balances = [Coin(denomination: 'ugnot', amount: BigInt.from(12329200))]
-      ..vault = (balanceInUgnot: 0, remainingDailyLimitInUgnot: 7500000);
-
+      ..vault = (balanceInUgnot: 3500000, remainingDailyLimitInUgnot: 7500000);
+    transferHistoryClient
+      ..transfers = [
+        Transfer(
+          counterpartyAddress: testAddress,
+          counterpartyAccount: GnotAccount.vault,
+          amountInUgnot: 4000000,
+          isReceived: false,
+          confirmedAt: DateTime.now(),
+        ),
+      ]
+      ..vaultTransfers = [
+        Transfer(
+          counterpartyAddress: _recipientAddress,
+          amountInUgnot: 500000,
+          isReceived: false,
+          confirmedAt: DateTime.now(),
+        ),
+      ];
     await pumpHomeScreen(tester);
-
     expect(find.text('12.3292', findRichText: true), findsOneWidget);
-    expect(find.text('7.5 GNOT left today'), findsOneWidget);
+    expect(find.text('Request'), findsOneWidget);
+    expect(find.text('Your vault'), findsOneWidget);
+    expect(find.textContaining('left to send today'), findsNothing);
+
+    await swipeToVault(tester);
+    expect(find.text('3.5', findRichText: true), findsOneWidget);
+    expect(find.text('7.5 GNOT left to send today'), findsOneWidget);
+    expect(find.text('Request'), findsNothing);
+    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('-0.5 GNOT'), findsOneWidget);
+
+    await tester.drag(find.byType(PageView), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Request'), findsOneWidget);
   });
 
-  testWidgets('explains a missing vault in notifications', (tester) async {
+  group('while the app is open', () {
+    void receiveGnot() {
+      rpcClient.balances = [
+        Coin(denomination: 'ugnot', amount: BigInt.from(8000000)),
+      ];
+      transferHistoryClient.transfers = [
+        Transfer(
+          counterpartyAddress: _recipientAddress,
+          amountInUgnot: 3000000,
+          isReceived: true,
+          confirmedAt: DateTime.now(),
+        ),
+      ];
+    }
+
+    Future<void> waitForNextCheck(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('GNOT that arrives shows up by itself', (tester) async {
+      await pumpHomeScreen(tester);
+      expect(find.text('5', findRichText: true), findsOneWidget);
+
+      receiveGnot();
+      await waitForNextCheck(tester);
+
+      expect(find.text('8', findRichText: true), findsOneWidget);
+      expect(find.text('+3 GNOT'), findsOneWidget);
+    });
+
+    testWidgets('a transfer the indexer lists late still shows up', (
+      tester,
+    ) async {
+      await pumpHomeScreen(tester);
+
+      receiveGnot();
+      final lateTransfers = transferHistoryClient.transfers;
+      transferHistoryClient.transfers = [];
+      await waitForNextCheck(tester);
+      expect(find.text('8', findRichText: true), findsOneWidget);
+      expect(find.text('+3 GNOT'), findsNothing);
+
+      transferHistoryClient.transfers = lateTransfers;
+      await waitForNextCheck(tester);
+      expect(find.text('+3 GNOT'), findsOneWidget);
+    });
+
+    testWidgets('a failed check keeps the balance, and the next one works', (
+      tester,
+    ) async {
+      await pumpHomeScreen(tester);
+
+      rpcClient.nextRequestFailure = const RpcRequestException('502');
+      receiveGnot();
+      await waitForNextCheck(tester);
+      expect(find.text('5', findRichText: true), findsOneWidget);
+
+      await waitForNextCheck(tester);
+      expect(find.text('8', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('a balance that could not be read recovers by itself', (
+      tester,
+    ) async {
+      rpcClient.nextRequestFailure = const RpcRequestException('502');
+      await pumpHomeScreen(tester);
+      expect(find.textContaining('Could not reach onyx-1'), findsOneWidget);
+
+      await waitForNextCheck(tester);
+      expect(find.text('5', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('a failed reload keeps the last balance and flags it', (
+      tester,
+    ) async {
+      await pumpHomeScreen(tester);
+
+      rpcClient.nextRequestFailure = const RpcRequestException('502');
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('5', findRichText: true), findsOneWidget);
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+
+      await waitForNextCheck(tester);
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    });
+
+    testWidgets('checks stop in the background and catch up on return', (
+      tester,
+    ) async {
+      await pumpHomeScreen(tester);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+
+      // Only a check would use up the failure.
+      const unusedFailure = RpcRequestException('502');
+      rpcClient.nextRequestFailure = unusedFailure;
+      await tester.pump(const Duration(minutes: 1));
+      expect(rpcClient.nextRequestFailure, unusedFailure);
+
+      rpcClient.nextRequestFailure = null;
+      receiveGnot();
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('8', findRichText: true), findsOneWidget);
+    });
+  });
+
+  testWidgets('the arrows on the cards switch between them', (tester) async {
     await pumpHomeScreen(tester);
-    rpcClient.vault = null;
-    await tester.fling(
-      find.text('Recent Activity'),
-      const Offset(0, 300),
-      1000,
+
+    await tester.tap(find.byTooltip('Go to your vault'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Go to your wallet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Request'), findsOneWidget);
+  });
+
+  testWidgets('the vault card sends from the vault', (tester) async {
+    rpcClient.vault = (
+      balanceInUgnot: 3000000,
+      remainingDailyLimitInUgnot: 7500000,
     );
+    await pumpHomeScreen(tester);
+    await swipeToVault(tester);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send from your vault'), findsOneWidget);
+    expect(
+      find.text('3 GNOT in your vault, 7.5 GNOT left to send today'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('My wallet'));
+    await tester.enterText(find.byType(TextField).last, '2');
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text(testAddress), findsOneWidget);
+    expect(find.text('Your vault'), findsOneWidget);
+    expect(find.text('5.5 GNOT'), findsOneWidget);
+    await scrollTo(tester, find.text('Approve and send'));
+    await tester.tap(find.text('Approve and send'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No vault'), findsOneWidget);
+    expect(find.text('Sent'), findsOneWidget);
+    expect(seedStore.promptReasons, ['Send 2 GNOT from your vault']);
+  });
+
+  testWidgets('the vault card adds GNOT from the wallet', (tester) async {
+    await pumpHomeScreen(tester);
+    await swipeToVault(tester);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 GNOT in your wallet'), findsOneWidget);
+    expect(find.text('Recipient address'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '2');
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('You add'), findsOneWidget);
+    await scrollTo(tester, find.text('Approve and add'));
+    await tester.tap(find.text('Approve and add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Added'), findsOneWidget);
+    expect(seedStore.promptReasons, ['Add 2 GNOT to your vault']);
+  });
+
+  testWidgets('without a vault the wallet works and raises no alert', (
+    tester,
+  ) async {
+    rpcClient.vault = null;
+    await pumpHomeScreen(tester);
+    expect(find.textContaining('vault'), findsNothing);
+
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('has no vault'), findsOneWidget);
+    expect(find.text('Needs your attention'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recipient address'), findsOneWidget);
   });
 
   testWidgets('says when onyx-1 cannot be reached', (tester) async {
@@ -108,7 +338,6 @@ void main() {
     await pumpHomeScreen(tester);
 
     expect(find.textContaining('Could not reach onyx-1'), findsOneWidget);
-    expect(find.textContaining('left today'), findsNothing);
   });
 
   testWidgets('the handle drags the sheet over the header', (tester) async {
@@ -185,6 +414,77 @@ void main() {
     expect(scanner.isRunning, isFalse);
   });
 
+  testWidgets('the send screen scans a recipient and keeps the amount', (
+    tester,
+  ) async {
+    final scanner = FakeMobileScannerPlatform();
+    MobileScannerPlatform.instance = scanner;
+    await pumpHomeScreen(tester);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 GNOT in your wallet'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '2');
+
+    await tester.tap(find.byTooltip('Scan the address'));
+    await tester.pumpAndSettle();
+    scanner.detectCode(_recipientAddress);
+    await tester.pumpAndSettle();
+
+    expect(find.text(_recipientAddress), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    // The scanner stops the camera outside the test's fake clock.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('sending fits a small phone with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpHomeScreen(tester, phoneSize: const Size(320, 568));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '2.123456');
+    await tester.enterText(find.byType(TextField).first, _recipientAddress);
+    // Typing scrolls to the cursor first.
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Review'));
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Approve and send'));
+    expect(find.text('Approve and send').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a cancelled approval says so and can be retried', (
+    tester,
+  ) async {
+    transferHistoryClient.transfers = [
+      Transfer(
+        counterpartyAddress: _recipientAddress,
+        amountInUgnot: 1500000,
+        isReceived: false,
+        confirmedAt: DateTime.now(),
+      ),
+    ];
+    seedStore.nextPromptFailure = const BiometricCancelledException();
+    await pumpHomeScreen(tester);
+    await tester.tap(find.byTooltip('Send to $_recipientAddress'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '2');
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Approve and send'));
+    await tester.tap(find.text('Approve and send'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('approval was cancelled'), findsOneWidget);
+    await scrollTo(tester, find.text('Approve and send'));
+    await tester.tap(find.text('Approve and send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sent'), findsOneWidget);
+  });
+
   testWidgets('scanning without camera access says what to do', (tester) async {
     MobileScannerPlatform.instance = FakeMobileScannerPlatform()
       ..startFailure = const MobileScannerException(
@@ -257,6 +557,9 @@ void main() {
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
     expect(find.text(testAddress), findsOneWidget);
+    expect(find.text('2 GNOT'), findsOneWidget);
+    expect(find.text('2.001078 GNOT'), findsOneWidget);
+    await scrollTo(tester, find.text('Approve and send'));
     await tester.tap(find.text('Approve and send'));
     await tester.pumpAndSettle();
     expect(find.text('Sent'), findsOneWidget);
@@ -276,25 +579,134 @@ void main() {
     expect(find.text('-2 GNOT'), findsOneWidget);
   });
 
-  testWidgets('importing a wallet retries its vault, then opens home', (
-    tester,
-  ) async {
+  testWidgets('creates a wallet in one tap and opens home', (tester) async {
     seedStore.storedSeed = null;
+    publicKeyStorage.savedPublicKey = null;
     rpcClient
-      ..nextRequestFailure = const RpcRequestException('offline')
+      ..balances = []
       ..vault = null;
     await pumpHomeScreen(tester);
+    expect(find.textContaining('No backup yet'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), testMnemonic);
-    await tester.tap(find.text('Import'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your vault is not open yet'), findsOneWidget);
-    expect(find.text(testAddress), findsOneWidget);
-
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Create wallet'));
     await tester.pumpAndSettle();
 
     expect(find.text('Recent Activity'), findsOneWidget);
-    expect(publicKeyStorage.savedPublicKey, isNotNull);
+  });
+
+  testWidgets('the launch intro gives way to the onboarding', (tester) async {
+    seedStore.storedSeed = null;
+    await pumpHomeScreen(tester, isMotionReduced: false);
+    await tester.pump();
+    expect(find.byType(LaunchIntro), findsOneWidget);
+    await tester.tap(find.text('Create wallet'), warnIfMissed: false);
+    expect(seedStore.promptReasons, isEmpty);
+
+    // Its clock starts on the frame after the one that shows it, and it
+    // ends on the first frame past its duration.
+    await tester.pump();
+    await tester.pump(launchIntroDuration + const Duration(milliseconds: 16));
+
+    expect(find.byType(LaunchIntro), findsNothing);
+    expect(find.textContaining('ready in one tap'), findsOneWidget);
+  });
+
+  for (final (screen, size) in [
+    ('a small phone', const Size(320, 568)),
+    ('a tablet', const Size(820, 1180)),
+    ('a tablet on its side', const Size(1180, 820)),
+  ]) {
+    testWidgets('the onboarding fits $screen with large text', (tester) async {
+      seedStore.storedSeed = null;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpHomeScreen(tester, phoneSize: size);
+
+      for (final title in [
+        'ready in one tap',
+        'Nothing moves',
+        'A daily limit',
+      ]) {
+        expect(find.textContaining(title), findsOneWidget);
+        expect(find.text('Create wallet').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.drag(find.byType(PageView), Offset(-size.width * 0.7, 0));
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  testWidgets('imports a wallet, then opens home', (tester) async {
+    seedStore.storedSeed = null;
+    publicKeyStorage.savedPublicKey = null;
+    await pumpHomeScreen(tester);
+
+    await tester.tap(find.text('I have a recovery phrase'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), testMnemonic);
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recent Activity'), findsOneWidget);
+    expect(publicKeyStorage.savedPublicKey, deriveTestPublicKey());
+  });
+
+  testWidgets('deletes a locked wallet only once confirmed', (tester) async {
+    publicKeyStorage.savedPublicKey = null;
+    await pumpHomeScreen(tester);
+    expect(find.text('Unlock wallet'), findsOneWidget);
+    expect(find.text('Create wallet'), findsNothing);
+
+    await tester.tap(find.text('Delete it and start over'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep it'));
+    await tester.pumpAndSettle();
+    expect(seedStore.storedSeed, isNotNull);
+
+    await tester.tap(find.text('Delete it and start over'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(seedStore.storedSeed, isNull);
+    expect(find.text('Create wallet'), findsOneWidget);
+  });
+
+  testWidgets('the vault card opens a vault with a chosen limit', (
+    tester,
+  ) async {
+    rpcClient.vault = null;
+    await pumpHomeScreen(tester);
+
+    await swipeToVault(tester);
+    expect(find.text('Not open yet'), findsOneWidget);
+    expect(find.text('Send'), findsNothing);
+    await tester.tap(find.text('Open a vault'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('50'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '50',
+    );
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '25');
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('25 GNOT'), findsOneWidget);
+    expect(seedStore.promptReasons, isEmpty);
+
+    await scrollTo(tester, find.text('Approve and open'));
+    await tester.tap(find.text('Approve and open'));
+    await tester.pumpAndSettle();
+    expect(seedStore.promptReasons, [
+      'Open your vault, limited to 25 GNOT a day',
+    ]);
+    rpcClient.vault = (balanceInUgnot: 0, remainingDailyLimitInUgnot: 25000000);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('25 GNOT left to send today'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
   });
 }

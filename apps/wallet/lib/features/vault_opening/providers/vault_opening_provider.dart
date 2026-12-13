@@ -1,0 +1,173 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gno_dart/gno_dart.dart';
+import 'package:gnowt_store/gnowt_store.dart';
+import 'package:wallet/core/config/env.dart';
+import 'package:wallet/core/di/providers.dart';
+import 'package:wallet/core/network/onyx_network.dart';
+import 'package:wallet/features/vault_opening/providers/vault_opening_state.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
+import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
+import 'package:wallet/services/hardware_wrapped_signer.dart';
+import 'package:wallet/shared/utilities/biometric_messages.dart';
+import 'package:wallet/shared/utilities/insufficient_funds_message.dart';
+
+final NotifierProvider<VaultOpeningNotifier, VaultOpeningState>
+vaultOpeningProvider =
+    NotifierProvider.autoDispose<VaultOpeningNotifier, VaultOpeningState>(
+      VaultOpeningNotifier.new,
+    );
+
+/// Opens the wallet's vault: choose a daily limit, review what it costs,
+/// approve with biometrics.
+class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
+  late WalletReady _wallet;
+  late GnowtStore _seedStore;
+  late GnoRpcClient _rpcClient;
+
+  // Read here, not while opening: opening goes on after its screen closes,
+  // when the providers can no longer be read.
+  @override
+  VaultOpeningState build() {
+    _wallet = ref.watch(readyWalletProvider);
+    _seedStore = ref.watch(seedStoreProvider);
+    _rpcClient = ref.watch(rpcClientProvider);
+    return const VaultLimitChoosing();
+  }
+
+  /// Checks that a vault limited to [gnotAmountText] a day can be opened and
+  /// estimates its cost, so the preview shows only what the chain accepts.
+  Future<void> reviewVault(String gnotAmountText) async {
+    final dailyLimitInUgnot = parseGnotAmountToUgnot(gnotAmountText);
+    if (dailyLimitInUgnot == null || dailyLimitInUgnot == 0) {
+      state = const VaultLimitChoosing(
+        errorMessage: 'Enter a daily limit in GNOT above 0, such as 25.',
+      );
+      return;
+    }
+    state = const VaultLimitChoosing(isEstimating: true);
+    try {
+      _showIfMounted(await _checkVault(dailyLimitInUgnot));
+    } on Exception catch (exception) {
+      _showIfMounted(
+        VaultLimitChoosing(errorMessage: _describeOpeningFailure(exception)),
+      );
+    }
+  }
+
+  void chooseAnotherLimit() => state = const VaultLimitChoosing();
+
+  /// Signs the reviewed vault after a biometric prompt and broadcasts it.
+  Future<void> approveAndOpen() async {
+    final reviewed = state;
+    // A second tap before the button is disabled must not sign twice.
+    if (reviewed is! VaultReviewing || reviewed.isOpening) return;
+    final vault = reviewed.pendingVault;
+    state = VaultReviewing(vault, isOpening: true);
+    try {
+      final transactionHash = await signAndSubmitTransaction(
+        Transaction(messages: vault.messages, fee: vault.fee),
+        rpcClient: _rpcClient,
+        seedStore: _seedStore,
+        publicKey: _wallet.publicKey,
+        promptReason:
+            'Open your vault, limited to '
+            '${formatUgnotAsGnot(vault.dailyLimitInUgnot)} GNOT a day',
+      );
+      _showIfMounted(await _waitForConfirmation(transactionHash));
+    } on Exception catch (exception) {
+      _showIfMounted(
+        VaultReviewing(
+          vault,
+          errorMessage: _describeOpeningFailure(exception),
+        ),
+      );
+    }
+  }
+
+  void _showIfMounted(VaultOpeningState nextState) {
+    if (ref.mounted) state = nextState;
+  }
+
+  // Once signed, no answer does not mean the vault was not opened. The next
+  // review looks for it before opening another.
+  Future<VaultOpeningState> _waitForConfirmation(
+    Uint8List transactionHash,
+  ) async {
+    const unconfirmed = VaultLimitChoosing(
+      errorMessage:
+          'Your vault was submitted, but onyx-1 has not confirmed it yet. '
+          'Review again in a minute to check.',
+    );
+    try {
+      await _rpcClient.waitForTransaction(transactionHash);
+      return const VaultOpened();
+    } on RpcRequestException {
+      return unconfirmed;
+    } on TransactionConfirmationTimeoutException {
+      return unconfirmed;
+    }
+  }
+
+  // Fee and funds are checked before the preview, so no gas is spent on an
+  // opening the chain would refuse.
+  Future<VaultOpeningState> _checkVault(int dailyLimitInUgnot) async {
+    await ensureNodeServesOnyx(_rpcClient);
+    final ownerAddress = _wallet.address;
+    if (ownerAddress == Env.vaultGuardianAddress) {
+      throw const _GuardianWalletException();
+    }
+    final existingVault = await _rpcClient.fetchVault(
+      Env.vaultPackagePath,
+      ownerAddress,
+    );
+    if (existingVault != null) return const VaultOpened();
+    await _rpcClient.fetchAccount(ownerAddress);
+    final funded = await [
+      buildOpenVaultCall(
+        packagePath: Env.vaultPackagePath,
+        ownerAddress: ownerAddress,
+        guardianAddress: Env.vaultGuardianAddress,
+        dailyLimitInUgnot: dailyLimitInUgnot,
+      ),
+    ].estimateFundedTransaction(_rpcClient, publicKey: _wallet.publicKey);
+    return VaultReviewing(
+      PendingVault(
+        ownerAddress: ownerAddress,
+        dailyLimitInUgnot: dailyLimitInUgnot,
+        storageDepositInUgnot: funded.storageDepositInUgnot,
+        fee: funded.fee,
+        messages: funded.messages,
+      ),
+    );
+  }
+}
+
+String _describeOpeningFailure(Exception exception) => switch (exception) {
+  InsufficientFundsException() =>
+    '${describeShortfall(exception, purpose: 'Opening your vault')} Add GNOT '
+        'to your address, then try again.',
+  AccountNotFoundException() =>
+    'Your wallet has no GNOT on onyx-1 yet, and opening a vault needs about '
+        '0.35. Add some from the onyx-1 faucet, then try again.',
+  _GuardianWalletException() =>
+    "This wallet is gnowt's vault guardian, so it cannot have a vault of its "
+        'own.',
+  BiometricCancelledException() =>
+    'Not opened: the biometric approval was cancelled.',
+  BiometricUnavailableException() => biometricsMissingMessage,
+  SeedInvalidatedException() => seedInvalidatedMessage,
+  WrongNetworkException(:final chainId) =>
+    'The node serves $chainId, not ${Env.chainId}, so your vault cannot be '
+        'opened there.',
+  RpcRequestException() =>
+    'Could not reach onyx-1 to open your vault. Check your connection, then '
+        'try again.',
+  _ => 'onyx-1 did not open your vault. Try again in a minute.',
+};
+
+/// The guardian cannot guard a vault of its own, so the realm refuses it.
+class _GuardianWalletException implements Exception {
+  const _GuardianWalletException();
+}

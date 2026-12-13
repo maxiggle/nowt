@@ -12,7 +12,7 @@ class SentTransferSummary {
     required DateTime now,
   }) {
     for (final transfer in transfers) {
-      if (transfer.isReceived) continue;
+      if (!_isPayment(transfer)) continue;
       // A clock set back can date a send after now; count it as just sent.
       final ageInDays = max(0, now.difference(transfer.confirmedAt).inDays);
       if (ageInDays >= summarizedDayCount) continue;
@@ -39,5 +39,9 @@ List<String> listRecentRecipients(
   required int maximumCount,
 }) => {
   for (final transfer in transfers)
-    if (!transfer.isReceived) transfer.counterpartyAddress,
+    if (_isPayment(transfer)) transfer.counterpartyAddress,
 }.take(maximumCount).toList();
+
+// Moving GNOT between the user's own accounts pays nobody.
+bool _isPayment(Transfer transfer) =>
+    !transfer.isReceived && transfer.counterpartyAccount == null;

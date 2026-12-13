@@ -23,6 +23,14 @@ void main() {
   late ProviderContainer container;
   late ProviderSubscription<SendState> sendScreen;
   late SendNotifier sendNotifier;
+  late SendRoute route;
+
+  void openSendScreen(SendRoute openedRoute) {
+    route = openedRoute;
+    // Stands in for the send screen, which keeps the send alive.
+    sendScreen = container.listen(sendProvider(route), (_, _) {});
+    sendNotifier = container.read(sendProvider(route).notifier);
+  }
 
   setUp(() {
     seedStore = FakeGnowtStore()..storedSeed = deriveTestSeed();
@@ -36,38 +44,169 @@ void main() {
         ),
       ],
     );
-    // Stands in for the send screen, which keeps the send alive.
-    sendScreen = container.listen(sendProvider, (_, _) {});
-    sendNotifier = container.read(sendProvider.notifier);
+    openSendScreen(SendRoute.walletToRecipient);
   });
 
-  SendState readSend() => container.read(sendProvider);
+  SendState readSend() => container.read(sendProvider(route));
   SendEditing readEditing() => readSend() as SendEditing;
   SendReviewing readReviewing() => readSend() as SendReviewing;
 
-  test(
-    'reviewSend previews a Deposit and Withdraw through the vault',
-    () async {
+  test('the wallet pays directly, without a vault', () async {
+    rpcClient.vault = null;
+
+    await sendNotifier.reviewSend(
+      recipientAddress: ' $_recipientAddress ',
+      gnotAmountText: '1.5',
+    );
+
+    final send = readReviewing().pendingSend;
+    expect(send.recipientAddress, _recipientAddress);
+    expect(send.remainingDailyLimitAfterSendInUgnot, isNull);
+    expect(send.walletTotalInUgnot, 1501078);
+    final message = send.messages.single as MsgSend;
+    expect(message.fromAddress, testAddress);
+    expect(message.toAddress, _recipientAddress);
+    expect(message.amountInUgnot, 1500000);
+  });
+
+  group('from the vault', () {
+    setUp(() {
+      openSendScreen(SendRoute.vaultToRecipient);
+      rpcClient.vault = (
+        balanceInUgnot: 5000000,
+        remainingDailyLimitInUgnot: 2000000,
+      );
+    });
+
+    test('withdraws to the recipient, and the wallet pays the costs', () async {
+      rpcClient.requiredStorageDepositsInUgnot = [100000];
+
       await sendNotifier.reviewSend(
-        recipientAddress: ' $_recipientAddress ',
+        recipientAddress: _recipientAddress,
         gnotAmountText: '1.5',
       );
 
       final send = readReviewing().pendingSend;
-      expect(send.senderAddress, testAddress);
-      expect(send.recipientAddress, _recipientAddress);
-      expect(send.amountInUgnot, 1500000);
-      expect(send.remainingDailyLimitAfterSendInUgnot, 8500000);
-      final [deposit, withdraw] = send.messages.cast<MsgCall>();
-      expect(deposit.callerAddress, testAddress);
-      expect(deposit.packagePath, Env.vaultPackagePath);
-      expect(deposit.functionName, 'Deposit');
-      expect(deposit.sendInUgnot, 1500000);
+      expect(send.remainingDailyLimitAfterSendInUgnot, 500000);
+      expect(send.walletTotalInUgnot, 101078);
+      final withdraw = send.messages.single as MsgCall;
+      expect(withdraw.packagePath, Env.vaultPackagePath);
       expect(withdraw.functionName, 'Withdraw');
       expect(withdraw.arguments, [_recipientAddress, '1500000']);
-      expect(send.fee.gasFeeInUgnot, 1078);
-    },
-  );
+      expect(withdraw.sendInUgnot, 0);
+
+      await sendNotifier.approveAndSend();
+      expect(seedStore.promptReasons, ['Send 1.5 GNOT from your vault']);
+    });
+
+    test('stops without a vault', () async {
+      rpcClient.vault = null;
+
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '1',
+      );
+
+      expect(readEditing().errorMessage, contains('no vault'));
+      expect(rpcClient.simulatedMessages, isEmpty);
+    });
+
+    test('stops above the daily limit without simulating', () async {
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '2.000001',
+      );
+
+      expect(
+        readEditing().errorMessage,
+        contains('send 2 GNOT more right now'),
+      );
+      expect(readEditing().errorMessage, contains('24 hours'));
+      expect(rpcClient.simulatedMessages, isEmpty);
+    });
+
+    test('stops once the daily limit is used up', () async {
+      rpcClient.vault = (
+        balanceInUgnot: 5000000,
+        remainingDailyLimitInUgnot: 0,
+      );
+
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '0.1',
+      );
+
+      expect(readEditing().errorMessage, contains('used all'));
+      expect(rpcClient.simulatedMessages, isEmpty);
+    });
+
+    test('stops above what the vault holds', () async {
+      rpcClient.vault = (
+        balanceInUgnot: 1000000,
+        remainingDailyLimitInUgnot: 2000000,
+      );
+
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '1.5',
+      );
+
+      expect(readEditing().errorMessage, contains('your vault holds 1 GNOT'));
+      expect(rpcClient.simulatedMessages, isEmpty);
+    });
+
+    test('a refusal reads without the realm message', () async {
+      rpcClient.simulationFailure = const TransactionSimulationFailedException(
+        errorType: '/vm.VMError',
+        log:
+            'Msg Traces:\n    0  /gnoroot/tm2/pkg/errors/errors.go:103 - '
+            'VM panic: vault: amount is above what the daily limit allows; '
+            'request a guardian-approved withdrawal',
+      );
+
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '1',
+      );
+
+      expect(readEditing().errorMessage, contains('daily limit has left'));
+      expect(readEditing().errorMessage, isNot(contains('vault:')));
+    });
+  });
+
+  test('adding to the vault deposits from the wallet', () async {
+    openSendScreen(SendRoute.walletToVault);
+    rpcClient.requiredStorageDepositsInUgnot = [1000];
+
+    await sendNotifier.reviewSend(gnotAmountText: '1.5');
+
+    final send = readReviewing().pendingSend;
+    expect(send.recipientAddress, isNull);
+    expect(send.walletTotalInUgnot, 1502078);
+    final deposit = send.messages.single as MsgCall;
+    expect(deposit.functionName, 'Deposit');
+    expect(deposit.sendInUgnot, 1500000);
+
+    await sendNotifier.approveAndSend();
+    expect(seedStore.promptReasons, ['Add 1.5 GNOT to your vault']);
+  });
+
+  for (final sendingRoute in [
+    SendRoute.walletToRecipient,
+    SendRoute.vaultToRecipient,
+  ]) {
+    test("${sendingRoute.name} refuses the vault realm's address", () async {
+      openSendScreen(sendingRoute);
+
+      await sendNotifier.reviewSend(
+        recipientAddress: Env.vaultRealmAddress,
+        gnotAmountText: '1',
+      );
+
+      expect(readEditing().errorMessage, contains('is lost'));
+      expect(rpcClient.simulatedMessages, isEmpty);
+    });
+  }
 
   test('reviewSend rejects an address that is not g1 bech32', () async {
     await sendNotifier.reviewSend(
@@ -139,43 +278,6 @@ void main() {
     expect(rpcClient.simulatedMessages, isEmpty);
   });
 
-  test('reviewSend stops without a vault', () async {
-    rpcClient.vault = null;
-
-    await sendNotifier.reviewSend(
-      recipientAddress: _recipientAddress,
-      gnotAmountText: '1',
-    );
-
-    expect(readEditing().errorMessage, contains('no vault'));
-    expect(rpcClient.simulatedMessages, isEmpty);
-  });
-
-  test('reviewSend stops above the daily limit without simulating', () async {
-    rpcClient.vault = (balanceInUgnot: 0, remainingDailyLimitInUgnot: 2000000);
-
-    await sendNotifier.reviewSend(
-      recipientAddress: _recipientAddress,
-      gnotAmountText: '2.000001',
-    );
-
-    expect(readEditing().errorMessage, contains('send 2 GNOT more right now'));
-    expect(readEditing().errorMessage, contains('24 hours'));
-    expect(rpcClient.simulatedMessages, isEmpty);
-  });
-
-  test('reviewSend stops once the daily limit is used up', () async {
-    rpcClient.vault = (balanceInUgnot: 0, remainingDailyLimitInUgnot: 0);
-
-    await sendNotifier.reviewSend(
-      recipientAddress: _recipientAddress,
-      gnotAmountText: '0.1',
-    );
-
-    expect(readEditing().errorMessage, contains('used all'));
-    expect(rpcClient.simulatedMessages, isEmpty);
-  });
-
   test('reviewSend stops without funds for the amount', () async {
     rpcClient.balances = [
       Coin(denomination: 'ugnot', amount: BigInt.from(400000)),
@@ -190,15 +292,13 @@ void main() {
     expect(rpcClient.simulatedMessages, isEmpty);
   });
 
-  test('reviewSend counts the storage deposit in the shortfall', () async {
+  test('adding counts the storage deposit in the shortfall', () async {
+    openSendScreen(SendRoute.walletToVault);
     rpcClient
-      ..requiredStorageDepositsInUgnot = [1000, 105000]
+      ..requiredStorageDepositsInUgnot = [106000]
       ..balances = [Coin(denomination: 'ugnot', amount: BigInt.from(1100000))];
 
-    await sendNotifier.reviewSend(
-      recipientAddress: _recipientAddress,
-      gnotAmountText: '1',
-    );
+    await sendNotifier.reviewSend(gnotAmountText: '1');
 
     expect(readEditing().errorMessage, contains('needs 1.107078 GNOT'));
     expect(readEditing().errorMessage, contains('holds 1.1 GNOT'));
@@ -221,24 +321,6 @@ void main() {
 
     expect(readEditing().errorMessage, contains('onyx-1 would refuse'));
     expect(readEditing().errorMessage, isNot(contains('ugnot')));
-  });
-
-  test('a vault refusal reads without the realm message', () async {
-    rpcClient.simulationFailure = const TransactionSimulationFailedException(
-      errorType: '/vm.VMError',
-      log:
-          'Msg Traces:\n    0  /gnoroot/tm2/pkg/errors/errors.go:103 - '
-          'VM panic: vault: amount is above what the daily limit allows; '
-          'request a guardian-approved withdrawal',
-    );
-
-    await sendNotifier.reviewSend(
-      recipientAddress: _recipientAddress,
-      gnotAmountText: '1',
-    );
-
-    expect(readEditing().errorMessage, contains('daily limit has left'));
-    expect(readEditing().errorMessage, isNot(contains('vault:')));
   });
 
   test('approveAndSend prompts once, then broadcasts with the fee', () async {
@@ -288,7 +370,7 @@ void main() {
     final sending = sendNotifier.approveAndSend();
     sendScreen.close();
     await container.pump();
-    expect(container.exists(sendProvider), isFalse);
+    expect(container.exists(sendProvider(route)), isFalse);
     submissionAnswer.complete();
     await sending;
 

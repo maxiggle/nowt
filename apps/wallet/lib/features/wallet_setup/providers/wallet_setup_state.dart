@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:gno_dart/gno_dart.dart';
 
-/// Whether this phone holds a wallet, and how far importing one has come.
+/// Whether this phone holds a wallet, and how far setting one up has come.
 sealed class WalletSetupState {
   const WalletSetupState();
 }
@@ -12,33 +12,30 @@ class WalletLoading extends WalletSetupState {
   const WalletLoading();
 }
 
-/// No usable wallet on this phone, so it can import one.
+/// No wallet on this phone, so it can create or import one.
 class WalletMissing extends WalletSetupState {
-  const WalletMissing({this.importErrorMessage});
+  const WalletMissing({this.creationErrorMessage, this.importErrorMessage});
 
+  final String? creationErrorMessage;
   final String? importErrorMessage;
 }
 
-class WalletImporting extends WalletSetupState {
-  const WalletImporting(this.progress);
+/// The phone holds a wallet's seed but not its public key, as on an iPhone
+/// where the app was deleted and installed again.
+class WalletLocked extends WalletSetupState {
+  const WalletLocked({this.errorMessage});
 
-  /// What the import is doing.
+  final String? errorMessage;
+}
+
+class WalletPreparing extends WalletSetupState {
+  const WalletPreparing(this.progress);
+
+  /// What the setup is doing.
   final String progress;
 }
 
-/// The imported wallet's vault could not be opened and waits for a retry.
-class WalletAwaitingVault extends WalletSetupState {
-  const WalletAwaitingVault({
-    required this.address,
-    required this.errorMessage,
-  });
-
-  /// The address to fund before a retry.
-  final String address;
-  final String errorMessage;
-}
-
-/// The wallet is on this phone and its vault is open.
+/// The wallet is on this phone.
 class WalletReady extends WalletSetupState {
   WalletReady(this.publicKey);
 

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
 import 'package:wallet/core/config/env.dart';
@@ -10,20 +11,25 @@ import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/services/hardware_wrapped_signer.dart';
+import 'package:wallet/shared/utilities/biometric_messages.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 import 'package:wallet/shared/utilities/insufficient_funds_message.dart';
 
-final NotifierProvider<SendNotifier, SendState> sendProvider =
-    NotifierProvider.autoDispose<SendNotifier, SendState>(
+final NotifierProviderFamily<SendNotifier, SendState, SendRoute> sendProvider =
+    NotifierProvider.autoDispose.family<SendNotifier, SendState, SendRoute>(
       SendNotifier.new,
     );
 
-/// Sending ugnot: fill in, review the preview with its estimated fee,
-/// approve with biometrics.
+/// Sending ugnot along [route]: fill in, review the preview with its
+/// estimated fee, approve with biometrics.
 ///
-/// Every send passes through the wallet's vault in [Env.vaultPackagePath], so
-/// the realm enforces the daily limit on chain.
+/// The wallet pays anyone directly. The vault in [Env.vaultPackagePath] pays
+/// from its own balance, and the realm enforces its daily limit on chain.
 class SendNotifier extends Notifier<SendState> {
+  SendNotifier(this.route);
+
+  final SendRoute route;
+
   late WalletReady _wallet;
   late GnowtStore _seedStore;
   late GnoRpcClient _rpcClient;
@@ -40,18 +46,22 @@ class SendNotifier extends Notifier<SendState> {
 
   /// Checks the send and estimates its fee, so the preview shows only a
   /// send the chain would accept.
+  ///
+  /// [recipientAddress] is not read when [route] leads to the vault.
   Future<void> reviewSend({
-    required String recipientAddress,
     required String gnotAmountText,
+    String recipientAddress = '',
   }) async {
     final trimmedRecipientAddress = recipientAddress.trim();
     final amountInUgnot = parseGnotAmountToUgnot(gnotAmountText);
-    if (!isValidAddress(trimmedRecipientAddress)) {
-      state = const SendEditing(
-        errorMessage:
-            'That is not a valid gno.land address. Check it for typos.',
+    if (route != SendRoute.walletToVault) {
+      final recipientProblem = _describeRecipientProblem(
+        trimmedRecipientAddress,
       );
-      return;
+      if (recipientProblem != null) {
+        state = SendEditing(errorMessage: recipientProblem);
+        return;
+      }
     }
     if (amountInUgnot == null || amountInUgnot == 0) {
       state = const SendEditing(
@@ -89,9 +99,11 @@ class SendNotifier extends Notifier<SendState> {
         rpcClient: _rpcClient,
         seedStore: _seedStore,
         publicKey: _wallet.publicKey,
-        promptReason: 'Send ${formatUgnotAsGnot(send.amountInUgnot)} GNOT',
+        promptReason: _describePromptReason(send),
       );
-      _showIfOpen(SendConfirmed(await _waitForConfirmation(transactionHash)));
+      _showIfOpen(
+        SendConfirmed(send, await _waitForConfirmation(transactionHash)),
+      );
     } on Exception catch (exception) {
       _showIfOpen(
         SendReviewing(send, errorMessage: _describeSendFailure(exception)),
@@ -116,6 +128,15 @@ class SendNotifier extends Notifier<SendState> {
     }
   }
 
+  String _describePromptReason(PendingSend send) {
+    final amount = '${formatUgnotAsGnot(send.amountInUgnot)} GNOT';
+    return switch (route) {
+      SendRoute.walletToRecipient => 'Send $amount',
+      SendRoute.vaultToRecipient => 'Send $amount from your vault',
+      SendRoute.walletToVault => 'Add $amount to your vault',
+    };
+  }
+
   // Everything that can fail is checked here, before the preview, so the
   // biometric prompt is the last step and no gas is spent on a send the
   // chain or the vault would refuse.
@@ -124,32 +145,77 @@ class SendNotifier extends Notifier<SendState> {
     required int amountInUgnot,
   }) async {
     await ensureNodeServesOnyx(_rpcClient);
-    final senderAddress = _wallet.address;
-    await _rpcClient.fetchAccount(senderAddress);
-    final vault = await _rpcClient.fetchVault(
-      Env.vaultPackagePath,
-      senderAddress,
-    );
-    if (vault == null) throw const _NoVaultException();
-    if (amountInUgnot > vault.remainingDailyLimitInUgnot) {
-      throw _DailyLimitExceededException(vault.remainingDailyLimitInUgnot);
+    final walletAddress = _wallet.address;
+    await _rpcClient.fetchAccount(walletAddress);
+    int? remainingDailyLimitAfterSendInUgnot;
+    if (route != SendRoute.walletToRecipient) {
+      final vault = await _rpcClient.fetchVault(
+        Env.vaultPackagePath,
+        walletAddress,
+      );
+      if (vault == null) throw const _NoVaultException();
+      if (route == SendRoute.vaultToRecipient) {
+        _ensureVaultAllows(amountInUgnot, vault);
+        remainingDailyLimitAfterSendInUgnot =
+            vault.remainingDailyLimitInUgnot - amountInUgnot;
+      }
     }
-    final funded = await buildVaultSendCalls(
-      packagePath: Env.vaultPackagePath,
-      ownerAddress: senderAddress,
-      recipientAddress: recipientAddress,
-      amountInUgnot: amountInUgnot,
-    ).estimateFundedTransaction(_rpcClient, publicKey: _wallet.publicKey);
+    final funded = await [
+      switch (route) {
+        SendRoute.walletToRecipient => MsgSend(
+          fromAddress: walletAddress,
+          toAddress: recipientAddress,
+          amountInUgnot: amountInUgnot,
+        ),
+        SendRoute.vaultToRecipient => buildVaultWithdrawCall(
+          packagePath: Env.vaultPackagePath,
+          ownerAddress: walletAddress,
+          recipientAddress: recipientAddress,
+          amountInUgnot: amountInUgnot,
+        ),
+        SendRoute.walletToVault => buildVaultDepositCall(
+          packagePath: Env.vaultPackagePath,
+          ownerAddress: walletAddress,
+          amountInUgnot: amountInUgnot,
+        ),
+      },
+    ].estimateFundedTransaction(_rpcClient, publicKey: _wallet.publicKey);
     return PendingSend(
-      senderAddress: senderAddress,
-      recipientAddress: recipientAddress,
+      route: route,
+      walletAddress: walletAddress,
+      recipientAddress: route == SendRoute.walletToVault
+          ? null
+          : recipientAddress,
       amountInUgnot: amountInUgnot,
-      remainingDailyLimitInUgnot: vault.remainingDailyLimitInUgnot,
+      remainingDailyLimitAfterSendInUgnot: remainingDailyLimitAfterSendInUgnot,
       storageDepositInUgnot: funded.storageDepositInUgnot,
       fee: funded.fee,
       messages: funded.messages,
     );
   }
+}
+
+void _ensureVaultAllows(int amountInUgnot, Vault vault) {
+  if (amountInUgnot > vault.remainingDailyLimitInUgnot) {
+    throw _DailyLimitExceededException(vault.remainingDailyLimitInUgnot);
+  }
+  if (amountInUgnot > vault.balanceInUgnot) {
+    throw _VaultBalanceExceededException(vault.balanceInUgnot);
+  }
+}
+
+String? _describeRecipientProblem(String recipientAddress) {
+  if (!isValidAddress(recipientAddress)) {
+    return 'That is not a valid gno.land address. Check it for typos.';
+  }
+  // GNOT sent there without calling the realm belongs to no vault, so
+  // nobody could ever take it out.
+  if (recipientAddress == Env.vaultRealmAddress) {
+    return 'That address belongs to the vault realm, and GNOT sent to it is '
+        'lost. To fill your vault, swipe to it on the home screen and tap '
+        'Add.';
+  }
+  return null;
 }
 
 const _rollingWindowExplanation =
@@ -161,14 +227,15 @@ String _describeSendFailure(Exception exception) => switch (exception) {
     'Not sent: the biometric approval was cancelled.',
   BiometricUnavailableException() =>
     'Not sent: set up a screen lock and Face ID or a fingerprint first.',
-  SeedInvalidatedException() =>
-    'Your biometrics changed, so this phone can no longer unlock the wallet. '
-        'Reinstall the app and import your recovery phrase again.',
+  SeedInvalidatedException() => seedInvalidatedMessage,
   WrongNetworkException(:final chainId) =>
     'Not sent: the node serves $chainId, not ${Env.chainId}.',
   InsufficientFundsException() =>
     'Not sent: ${describeShortfall(exception, purpose: 'this send')}',
   _NoVaultException() => _noVaultMessage,
+  _VaultBalanceExceededException(:final balanceInUgnot) =>
+    'Not sent: your vault holds ${formatUgnotAsGnot(balanceInUgnot)} GNOT. '
+        'Add more from your wallet first.',
   _DailyLimitExceededException(:final remainingDailyLimitInUgnot)
       when remainingDailyLimitInUgnot == 0 =>
     "Not sent: you have used all of your vault's daily limit. "
@@ -193,14 +260,14 @@ String _describeSendFailure(Exception exception) => switch (exception) {
     _describeVaultRefusal(isRealmPanic: isRealmPanic, reason: reason) ??
         'Not sent: onyx-1 rejected the transaction.',
   RpcRequestException() =>
-    'Not sent: could not reach onyx-1 to check your vault. Check your '
-        'connection and try again.',
+    'Not sent: could not reach onyx-1. Check your connection and try '
+        'again.',
   _ => 'Not sent: something went wrong. Try again.',
 };
 
 const _noVaultMessage =
-    'This wallet has no vault, so it cannot send. Reinstall the app '
-    'and import the wallet again to open one.';
+    'Not sent: you have no vault yet. Swipe to it on the home screen to open '
+    'one.';
 
 String? _describeVaultRefusal({
   required bool isRealmPanic,
@@ -218,6 +285,12 @@ String? _describeVaultRefusal({
 
 class _NoVaultException implements Exception {
   const _NoVaultException();
+}
+
+class _VaultBalanceExceededException implements Exception {
+  const _VaultBalanceExceededException(this.balanceInUgnot);
+
+  final int balanceInUgnot;
 }
 
 class _DailyLimitExceededException implements Exception {
