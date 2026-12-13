@@ -6,51 +6,22 @@ import 'package:http/testing.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
-import 'package:wallet/features/transfers/models/sent_transfer_summary.dart';
+import 'package:wallet/features/transfers/models/recent_recipients.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/features/transfers/widgets/transfer_row.dart';
 
 final _now = DateTime.utc(2026, 12, 12, 12);
 
-Transfer _transferAged(
-  Duration age, {
-  int amountInUgnot = 1000000,
-  String recipientAddress = 'g1first',
-  bool isReceived = false,
-}) => Transfer(
-  counterpartyAddress: recipientAddress,
-  amountInUgnot: amountInUgnot,
-  isReceived: isReceived,
-  confirmedAt: _now.subtract(age),
-);
-
 void main() {
-  test('the summary adds up the last 30 days of sends only', () {
-    final summary = SentTransferSummary([
-      _transferAged(const Duration(hours: 1)),
-      _transferAged(const Duration(days: 2), amountInUgnot: 500000),
-      _transferAged(const Duration(days: 29)),
-      _transferAged(const Duration(days: 30)),
-      _transferAged(Duration.zero, isReceived: true),
-    ], now: _now);
-
-    expect(summary.totalInUgnot, 2500000);
-    expect(summary.transferCount, 3);
-    expect(summary.amountsInUgnot, [1000000, ...List.filled(8, 0), 1500000]);
-  });
-
-  test('a send dated after now counts as just sent', () {
-    final summary = SentTransferSummary([
-      _transferAged(const Duration(days: -40)),
-    ], now: _now);
-
-    expect(summary.amountsInUgnot.last, 1000000);
-  });
-
   test('recent recipients are distinct and latest first', () {
     final sentTransfers = [
       for (final address in ['g1first', 'g1second', 'g1first', 'g1third'])
-        _transferAged(Duration.zero, recipientAddress: address),
+        Transfer(
+          counterpartyAddress: address,
+          amountInUgnot: 1000000,
+          isReceived: false,
+          confirmedAt: _now,
+        ),
     ];
 
     expect(listRecentRecipients(sentTransfers, maximumCount: 2), [
@@ -59,7 +30,7 @@ void main() {
     ]);
   });
 
-  test('moving GNOT into the vault is neither a send nor a recipient', () {
+  test('moving GNOT into the vault makes no recipient', () {
     final transfers = [
       Transfer(
         counterpartyAddress: 'g1wallet',
@@ -70,7 +41,6 @@ void main() {
       ),
     ];
 
-    expect(SentTransferSummary(transfers, now: _now).transferCount, 0);
     expect(listRecentRecipients(transfers, maximumCount: 3), isEmpty);
   });
 

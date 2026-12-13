@@ -9,6 +9,7 @@ abstract final class HomeColors {
   static const card = Color(0xFFF2F4F3);
   static const iconCircle = Color(0xFFE8E9E6);
   static const green = Color(0xFF6B9A41);
+  static const fallingPrice = Color(0xFFB3423A);
   static const mutedText = Color(0xFF85858C);
   static const headerMutedText = Color(0xFF8B8996);
   static const sheetHandle = Color(0xFF707172);

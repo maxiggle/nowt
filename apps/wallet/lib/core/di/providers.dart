@@ -3,6 +3,8 @@ import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet/core/config/env.dart';
+import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
+import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/services/public_key_storage.dart';
 
@@ -18,4 +20,12 @@ final rpcClientProvider = Provider<GnoRpcClient>(
 
 final transferHistoryClientProvider = Provider<TransferHistoryClient>(
   (_) => TransferHistoryClient(Uri.parse(Env.indexerUrl)),
+);
+
+final gnotPriceClientProvider = Provider<GnotPriceClient>(
+  (_) => GnotPriceClient(),
+);
+
+final gnotPriceStorageProvider = Provider<GnotPriceStorage>(
+  (_) => GnotPriceStorage(SharedPreferencesAsync()),
 );

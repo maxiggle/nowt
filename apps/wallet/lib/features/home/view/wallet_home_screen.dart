@@ -5,19 +5,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
+import 'package:wallet/features/gnot_price/providers/gnot_price_provider.dart';
+import 'package:wallet/features/gnot_price/widgets/gnot_price_summary.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/home/widgets/home_action_row.dart';
 import 'package:wallet/features/home/widgets/home_header.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/home/widgets/send_again_grid.dart';
-import 'package:wallet/features/home/widgets/sent_transfer_chart_card.dart';
 import 'package:wallet/features/notifications/view/notifications_screen.dart';
 import 'package:wallet/features/receive/view/receive_screen.dart';
 import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/features/send/view/scan_address_screen.dart';
 import 'package:wallet/features/send/view/send_screen.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
-import 'package:wallet/features/transfers/models/sent_transfer_summary.dart';
+import 'package:wallet/features/transfers/models/recent_recipients.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/features/transfers/providers/transfers_provider.dart';
 import 'package:wallet/features/transfers/view/transfers_screen.dart';
@@ -28,6 +29,7 @@ import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dar
 const _recentTransferCount = 4;
 const _gapAboveSheet = 22.0;
 const _balanceCheckInterval = Duration(seconds: 5);
+const _priceCheckInterval = Duration(seconds: 30);
 
 class WalletHomeScreen extends ConsumerStatefulWidget {
   const WalletHomeScreen({super.key});
@@ -41,6 +43,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
 
   late final AppLifecycleListener _lifecycleListener;
   Timer? _balanceCheckTimer;
+  Timer? _priceCheckTimer;
   bool _isCheckingBalance = false;
   bool _shouldReadTransfersAgain = false;
 
@@ -52,19 +55,19 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _startBalanceChecks();
+    _startChecks();
     _lifecycleListener = AppLifecycleListener(
       onShow: () {
-        _startBalanceChecks();
+        _startChecks();
         unawaited(_refresh());
       },
-      onHide: () => _balanceCheckTimer?.cancel(),
+      onHide: _stopChecks,
     );
   }
 
   @override
   void dispose() {
-    _balanceCheckTimer?.cancel();
+    _stopChecks();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -168,7 +171,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                 width: SendAgainGrid.width + 12,
                 child: _SectionTitle('Send Again'),
               ),
-              Expanded(child: _SectionTitle('Your Sends')),
+              Expanded(child: _SectionTitle('GNOT Price')),
             ],
           ),
           const SizedBox(height: 9),
@@ -187,14 +190,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                   onNewRecipient: _openSendScreen,
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: SentTransferChartCard(
-                    summary: SentTransferSummary(
-                      transfers,
-                      now: DateTime.now(),
-                    ),
-                  ),
-                ),
+                const Expanded(child: GnotPriceSummary()),
               ],
             ),
           ),
@@ -247,13 +243,25 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
     if (mounted) await _refresh();
   }
 
-  void _startBalanceChecks() {
-    _balanceCheckTimer?.cancel();
+  void _startChecks() {
+    _stopChecks();
     _balanceCheckTimer = Timer.periodic(
       _balanceCheckInterval,
       (_) => _checkForBalanceChange(),
     );
+    _priceCheckTimer = Timer.periodic(
+      _priceCheckInterval,
+      (_) => _checkForNewPrice(),
+    );
   }
+
+  void _stopChecks() {
+    _balanceCheckTimer?.cancel();
+    _priceCheckTimer?.cancel();
+  }
+
+  Future<void> _checkForNewPrice() =>
+      ref.read(gnotPriceProvider.notifier).checkForNewPrice();
 
   // Reads only the balance, so it can run often: everything that moves GNOT
   // in or out of the wallet changes it, vault calls included, as the wallet
@@ -286,6 +294,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
   Future<void> _refresh() async {
     // The indexer can list a transfer a little after the node counts it.
     _shouldReadTransfersAgain = true;
+    unawaited(_checkForNewPrice());
     try {
       await Future.wait([
         ref.refresh(walletBalanceProvider.future),

@@ -5,6 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
+import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
+import 'package:wallet/features/gnot_price/models/gnot_price.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/services/public_key_storage.dart';
@@ -73,6 +76,28 @@ class FakeTransferHistoryClient implements TransferHistoryClient {
       vaultTransfers: vaultTransfers,
     );
   }
+}
+
+class FakeGnotPriceClient implements GnotPriceClient {
+  /// Null when Onbloc does not answer.
+  GnotPrice? price;
+  int requestCount = 0;
+
+  @override
+  Future<GnotPrice> fetchPrice() async {
+    requestCount++;
+    return price ?? (throw const GnotPriceException('offline'));
+  }
+}
+
+class FakeGnotPriceStorage implements GnotPriceStorage {
+  GnotPrice? savedPrice;
+
+  @override
+  Future<GnotPrice?> loadPrice() async => savedPrice;
+
+  @override
+  Future<void> savePrice(GnotPrice price) async => savedPrice = price;
 }
 
 class FakeGnoRpcClient implements GnoRpcClient {
