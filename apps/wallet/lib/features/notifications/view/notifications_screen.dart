@@ -18,8 +18,8 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alertMessage = ref.watch(walletAlertProvider);
-    final transfers = ref.watch(transfersProvider);
-    final loadedTransfers = transfers.value ?? const <Transfer>[];
+    final history = ref.watch(transferHistoryProvider);
+    final transfers = _listNotableTransfers(history.value);
     return Scaffold(
       backgroundColor: HomeColors.sheet,
       appBar: AppBar(
@@ -39,9 +39,9 @@ class NotificationsScreen extends ConsumerWidget {
                 title: 'Needs your attention',
                 details: alertMessage,
               ),
-            if (loadedTransfers.isEmpty)
-              MessageCard(describeMissingTransfers(transfers)),
-            for (final transfer in loadedTransfers)
+            if (transfers.isEmpty)
+              MessageCard(describeMissingTransfers(history)),
+            for (final transfer in transfers)
               _buildTransferNotification(transfer),
           ],
         ),
@@ -49,9 +49,20 @@ class NotificationsScreen extends ConsumerWidget {
     );
   }
 
+  // The wallet's transfers already show GNOT moved to or from the vault.
+  List<Transfer> _listNotableTransfers(TransferHistory? history) => [
+    ...?history?.walletTransfers,
+    ...?history?.vaultTransfers.where(
+      (transfer) => transfer.counterpartyAccount == null,
+    ),
+  ]..sort((first, second) => second.confirmedAt.compareTo(first.confirmedAt));
+
   Widget _buildTransferNotification(Transfer transfer) {
     final amount = '${formatUgnotAsGnot(transfer.amountInUgnot)} GNOT';
-    final counterparty = shortenAddress(transfer.counterpartyAddress);
+    // "Your vault" reads as "your vault" inside these sentences.
+    final counterparty = transfer.counterpartyAccount == null
+        ? describeCounterparty(transfer)
+        : describeCounterparty(transfer).toLowerCase();
     final timeSince = describeTimeSince(
       transfer.confirmedAt,
       now: DateTime.now(),

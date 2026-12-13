@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
+import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/sent_transfer_summary.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/features/transfers/widgets/transfer_row.dart';
@@ -58,13 +59,31 @@ void main() {
     ]);
   });
 
-  group('fetchTransfers', () {
+  test('moving GNOT into the vault is neither a send nor a recipient', () {
+    final transfers = [
+      Transfer(
+        counterpartyAddress: 'g1wallet',
+        counterpartyAccount: GnotAccount.vault,
+        amountInUgnot: 5,
+        isReceived: false,
+        confirmedAt: _now,
+      ),
+    ];
+
+    expect(SentTransferSummary(transfers, now: _now).transferCount, 0);
+    expect(listRecentRecipients(transfers, maximumCount: 3), isEmpty);
+  });
+
+  group('fetchTransferHistory', () {
     const wallet = 'g1wallet';
     const friend = 'g1friend';
 
     // Answers like onyx-1's indexer, where every block is an hour long.
-    Future<List<Transfer>> fetchTransfersFrom(
-      List<({int height, List<Map<String, String>> events})> transactions,
+    Future<TransferHistory> fetchHistoryFrom(
+      List<
+        ({int height, List<Map<String, String>> events, String? vaultCaller})
+      >
+      transactions,
     ) => TransferHistoryClient(
       Uri.parse('http://fake-indexer'),
       httpClient: MockClient((request) async {
@@ -74,15 +93,27 @@ void main() {
             'data': query.contains('getTransactions')
                 ? {
                     'getTransactions': [
-                      for (final (:height, :events) in transactions)
+                      for (final (:height, :events, :vaultCaller)
+                          in transactions)
                         {
                           'block_height': height,
+                          'messages': [
+                            {
+                              'value': {
+                                if (vaultCaller != null) ...{
+                                  'caller': vaultCaller,
+                                  'pkg_path': Env.vaultPackagePath,
+                                },
+                              },
+                            },
+                          ],
                           'response': {'events': events},
                         },
                     ],
                   }
                 : {
-                    for (final (:height, events: _) in transactions)
+                    for (final (:height, events: _, vaultCaller: _)
+                        in transactions)
                       'block$height': [
                         {
                           'time': _now
@@ -95,7 +126,7 @@ void main() {
           200,
         );
       }),
-    ).fetchTransfers(wallet);
+    ).fetchTransferHistory(wallet);
 
     Map<String, String> transferEvent(String from, String to, String coins) => {
       'from': from,
@@ -104,10 +135,20 @@ void main() {
     };
 
     test('reads direct transfers both ways with their block time', () async {
-      final [received, sent] = await fetchTransfersFrom([
-        (height: 2, events: [transferEvent(friend, wallet, '5foo,20ugnot')]),
-        (height: 1, events: [transferEvent(wallet, friend, '10ugnot'), {}]),
+      final history = await fetchHistoryFrom([
+        (
+          height: 2,
+          events: [transferEvent(friend, wallet, '5foo,20ugnot')],
+          vaultCaller: null,
+        ),
+        (
+          height: 1,
+          events: [transferEvent(wallet, friend, '10ugnot'), {}],
+          vaultCaller: null,
+        ),
       ]);
+      final [received, sent] = history.walletTransfers;
+      expect(history.vaultTransfers, isEmpty);
 
       expect(received.isReceived, isTrue);
       expect(received.counterpartyAddress, friend);
@@ -123,10 +164,20 @@ void main() {
         transferEvent(from, Env.vaultRealmAddress, '10ugnot'),
         transferEvent(Env.vaultRealmAddress, to, '10ugnot'),
       ];
-      final [received, sent] = await fetchTransfersFrom([
-        (height: 2, events: sendThroughVault(friend, wallet)),
-        (height: 1, events: sendThroughVault(wallet, friend)),
+      final history = await fetchHistoryFrom([
+        (
+          height: 2,
+          events: sendThroughVault(friend, wallet),
+          vaultCaller: friend,
+        ),
+        (
+          height: 1,
+          events: sendThroughVault(wallet, friend),
+          vaultCaller: wallet,
+        ),
       ]);
+      final [received, sent] = history.walletTransfers;
+      expect(history.vaultTransfers, isEmpty);
 
       expect(received.isReceived, isTrue);
       expect(received.counterpartyAddress, friend);
@@ -134,19 +185,69 @@ void main() {
       expect(sent.counterpartyAddress, friend);
     });
 
+    test('shows a deposit in both the wallet and the vault', () async {
+      final history = await fetchHistoryFrom([
+        (
+          height: 1,
+          events: [transferEvent(wallet, Env.vaultRealmAddress, '10ugnot')],
+          vaultCaller: wallet,
+        ),
+      ]);
+
+      final walletTransfer = history.walletTransfers.single;
+      expect(walletTransfer.isReceived, isFalse);
+      expect(walletTransfer.counterpartyAccount, GnotAccount.vault);
+      final vaultTransfer = history.vaultTransfers.single;
+      expect(vaultTransfer.isReceived, isTrue);
+      expect(vaultTransfer.counterpartyAccount, GnotAccount.wallet);
+    });
+
+    test('shows what the vault paid someone in the vault only', () async {
+      final history = await fetchHistoryFrom([
+        (
+          height: 1,
+          events: [transferEvent(Env.vaultRealmAddress, friend, '10ugnot')],
+          vaultCaller: wallet,
+        ),
+      ]);
+
+      expect(history.walletTransfers, isEmpty);
+      final payment = history.vaultTransfers.single;
+      expect(payment.isReceived, isFalse);
+      expect(payment.counterpartyAddress, friend);
+      expect(payment.counterpartyAccount, isNull);
+    });
+
+    test("names the owner of another person's vault that paid", () async {
+      final history = await fetchHistoryFrom([
+        (
+          height: 1,
+          events: [transferEvent(Env.vaultRealmAddress, wallet, '10ugnot')],
+          vaultCaller: friend,
+        ),
+      ]);
+
+      expect(history.vaultTransfers, isEmpty);
+      final payment = history.walletTransfers.single;
+      expect(payment.isReceived, isTrue);
+      expect(payment.counterpartyAddress, friend);
+      expect(payment.counterpartyAccount, isNull);
+    });
+
     test("leaves out other people's transfers and other coins", () async {
-      expect(
-        await fetchTransfersFrom([
-          (
-            height: 1,
-            events: [
-              transferEvent(friend, 'g1other', '10ugnot'),
-              transferEvent(friend, wallet, '10notugnot'),
-            ],
-          ),
-        ]),
-        isEmpty,
-      );
+      final history = await fetchHistoryFrom([
+        (
+          height: 1,
+          events: [
+            transferEvent(friend, 'g1other', '10ugnot'),
+            transferEvent(friend, wallet, '10notugnot'),
+          ],
+          vaultCaller: null,
+        ),
+      ]);
+
+      expect(history.walletTransfers, isEmpty);
+      expect(history.vaultTransfers, isEmpty);
     });
 
     test('reports an indexer that fails', () {
@@ -155,7 +256,7 @@ void main() {
         httpClient: MockClient((_) async => http.Response('busy', 503)),
       );
       expect(
-        client.fetchTransfers(wallet),
+        client.fetchTransferHistory(wallet),
         throwsA(isA<TransferHistoryException>()),
       );
     });

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
-import 'package:wallet/core/config/env.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
@@ -37,7 +36,6 @@ void main() {
   WalletSetupState readSetup() => container.read(walletSetupProvider);
   String? readImportError() =>
       (readSetup() as WalletMissing).importErrorMessage;
-  WalletAwaitingVault readAwaitingVault() => readSetup() as WalletAwaitingVault;
   WalletReady readWallet() => readSetup() as WalletReady;
 
   test('importWallet stores the seed and shows the gnokey address', () async {
@@ -115,131 +113,91 @@ void main() {
     expect(readSetup(), isA<WalletMissing>());
   });
 
-  test('importWallet keeps a wallet whose vault is already open', () async {
-    await walletSetup.importWallet(testMnemonic);
+  test('createWallet stores a new seed and shows its address', () async {
+    await walletSetup.createWallet();
 
-    expect(readWallet().address, testAddress);
+    final firstAddress = readWallet().address;
+    expect(
+      deriveAddressFromPublicKey(
+        derivePublicKeyFromPrivateKey(
+          derivePrivateKeyFromSeed(seedStore.storedSeed!),
+        ),
+      ),
+      firstAddress,
+    );
+    expect(publicKeyStorage.savedPublicKey, readWallet().publicKey);
     expect(seedStore.promptReasons, ['Protect your wallet']);
     expect(rpcClient.submittedTransactions, isEmpty);
+
+    await walletSetup.removeWallet();
+    await walletSetup.createWallet();
+    expect(readWallet().address, isNot(firstAddress));
   });
 
-  group('without a vault', () {
-    setUp(() => rpcClient.vault = null);
+  test('createWallet keeps no wallet when the prompt is cancelled', () async {
+    seedStore.nextPromptFailure = const BiometricCancelledException();
 
-    test('importWallet opens the vault, then keeps the wallet', () async {
-      rpcClient.requiredStorageDepositsInUgnot = [345000];
-      final progressSteps = <String>[];
-      container.listen(walletSetupProvider, (_, setup) {
-        if (setup case WalletImporting(:final progress)) {
-          progressSteps.add(progress);
-        }
-      });
+    await walletSetup.createWallet();
 
-      await walletSetup.importWallet(testMnemonic);
+    expect(
+      (readSetup() as WalletMissing).creationErrorMessage,
+      contains('biometrics'),
+    );
+    expect(seedStore.storedSeed, isNull);
+    expect(publicKeyStorage.savedPublicKey, isNull);
+  });
 
-      final openVault = rpcClient.simulatedMessages.last as MsgCall;
-      expect(openVault.functionName, 'OpenVault');
-      expect(openVault.callerAddress, testAddress);
-      expect(openVault.arguments, [Env.vaultGuardianAddress, '10000000']);
-      expect(openVault.maxDepositInUgnot, 345000);
-      expect(seedStore.promptReasons, [
-        'Protect your wallet',
-        'Open your vault, limited to 10 GNOT a day',
-      ]);
-      expect(rpcClient.submittedTransactions, hasLength(1));
-      expect(readWallet().address, testAddress);
-      expect(publicKeyStorage.savedPublicKey, readWallet().publicKey);
-      expect(progressSteps, [
-        'Protecting your wallet with biometrics',
-        'Checking your vault on onyx-1',
-        'Checking your GNOT covers the fee and storage deposit',
-        'Opening your vault: approve with biometrics',
-        'Waiting for onyx-1 to confirm your vault',
-      ]);
+  test('createWallet makes one wallet when tapped twice', () async {
+    await [walletSetup.createWallet(), walletSetup.createWallet()].wait;
+
+    expect(seedStore.promptReasons, ['Protect your wallet']);
+  });
+
+  group('with a seed but no public key, as after a reinstall', () {
+    setUp(() async {
+      seedStore.storedSeed = deriveTestSeed();
+      container.invalidate(walletSetupProvider);
+      readSetup();
+      await pumpEventQueue();
+      expect(readSetup(), isA<WalletLocked>());
     });
 
-    test('importWallet waits for funds to pay the vault fee', () async {
-      rpcClient.balances = [
-        Coin(denomination: 'ugnot', amount: BigInt.from(1000)),
-      ];
+    test('unlockWallet brings the wallet back', () async {
+      await walletSetup.unlockWallet();
 
+      expect(readWallet().address, testAddress);
+      expect(publicKeyStorage.savedPublicKey, deriveTestPublicKey());
+    });
+
+    test('creating or importing does not replace the wallet', () async {
+      await walletSetup.createWallet();
       await walletSetup.importWallet(testMnemonic);
 
-      expect(publicKeyStorage.savedPublicKey, isNull);
-      expect(readAwaitingVault().address, testAddress);
+      expect(seedStore.storedSeed, deriveTestSeed());
+      expect(seedStore.promptReasons, isEmpty);
+    });
+
+    test('unlockWallet can be tried again once cancelled', () async {
+      seedStore.nextPromptFailure = const BiometricCancelledException();
+      await walletSetup.unlockWallet();
+      expect((readSetup() as WalletLocked).errorMessage, isNotNull);
+
+      await walletSetup.unlockWallet();
+
+      expect(readWallet().address, testAddress);
+    });
+
+    test('a seed the biometrics no longer open makes way', () async {
+      seedStore.nextPromptFailure = const SeedInvalidatedException();
+      await walletSetup.unlockWallet();
       expect(
-        readAwaitingVault().errorMessage,
-        contains('0.000078 GNOT short'),
+        (readSetup() as WalletMissing).creationErrorMessage,
+        contains('biometrics changed'),
       );
-      expect(rpcClient.submittedTransactions, isEmpty);
-      expect(seedStore.promptReasons, ['Protect your wallet']);
-    });
 
-    test('openVault opens the vault once the wallet is funded', () async {
-      rpcClient.balances = [];
       await walletSetup.importWallet(testMnemonic);
-      rpcClient.balances = [
-        Coin(denomination: 'ugnot', amount: BigInt.from(5000000)),
-      ];
-
-      await walletSetup.openVault();
 
       expect(readWallet().address, testAddress);
-      expect(rpcClient.submittedTransactions, hasLength(1));
-    });
-
-    test('importWallet asks to fund an address with no account', () async {
-      rpcClient.account = null;
-
-      await walletSetup.importWallet(testMnemonic);
-
-      expect(readAwaitingVault().errorMessage, contains('faucet'));
-    });
-
-    test('importWallet asks to retry when onyx-1 cannot be reached', () async {
-      rpcClient.nextRequestFailure = const RpcRequestException('offline');
-
-      await walletSetup.importWallet(testMnemonic);
-
-      expect(readAwaitingVault().errorMessage, contains('Could not reach'));
-      expect(rpcClient.submittedTransactions, isEmpty);
-    });
-
-    test('importWallet asks to retry a cancelled vault approval', () async {
-      container.listen(walletSetupProvider, (_, setup) {
-        if (setup case WalletImporting(
-          progress: 'Opening your vault: approve with biometrics',
-        )) {
-          seedStore.nextPromptFailure = const BiometricCancelledException();
-        }
-      });
-
-      await walletSetup.importWallet(testMnemonic);
-
-      expect(readAwaitingVault().errorMessage, contains('biometric'));
-      expect(rpcClient.submittedTransactions, isEmpty);
-    });
-
-    test('openVault finds a vault that was confirmed late', () async {
-      rpcClient.isConfirmationSlow = true;
-      await walletSetup.importWallet(testMnemonic);
-      expect(readAwaitingVault().errorMessage, contains('not confirmed'));
-      rpcClient.vault = (balanceInUgnot: 0, remainingDailyLimitInUgnot: 0);
-
-      await walletSetup.openVault();
-
-      expect(readWallet().address, testAddress);
-      expect(rpcClient.submittedTransactions, hasLength(1));
-    });
-
-    test('discardWalletAwaitingVault wipes the seed', () async {
-      rpcClient.balances = [];
-      await walletSetup.importWallet(testMnemonic);
-
-      await walletSetup.discardWalletAwaitingVault();
-
-      expect(seedStore.storedSeed, isNull);
-      expect(readSetup(), isA<WalletMissing>());
     });
   });
 }

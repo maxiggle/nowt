@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/core/theme/home_colors.dart';
+import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 
 /// One transfer: the other address, when and how much.
@@ -42,7 +43,7 @@ class TransferRow extends StatelessWidget {
             spacing: 2,
             children: [
               Text(
-                shortenAddress(transfer.counterpartyAddress),
+                describeCounterparty(transfer),
                 style: AppTextStyles.baseMedium(context),
               ),
               Text(
@@ -97,6 +98,14 @@ class MessageCard extends StatelessWidget {
     ),
   );
 }
+
+/// Names who is on the other side of [transfer].
+String describeCounterparty(Transfer transfer) =>
+    switch (transfer.counterpartyAccount) {
+      GnotAccount.wallet => 'Your wallet',
+      GnotAccount.vault => 'Your vault',
+      null => shortenAddress(transfer.counterpartyAddress),
+    };
 
 String shortenAddress(String address) =>
     '${address.substring(0, 6)}…${address.substring(address.length - 4)}';

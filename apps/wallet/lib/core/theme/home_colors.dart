@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The home screen's palette.
+/// The home screen's palette, which the onboarding shares.
 abstract final class HomeColors {
   static const lavender = Color(0xFFD5D3E1);
   static const paleLavender = Color(0xFFE2E0EC);
@@ -12,4 +12,14 @@ abstract final class HomeColors {
   static const mutedText = Color(0xFF85858C);
   static const headerMutedText = Color(0xFF8B8996);
   static const sheetHandle = Color(0xFF707172);
+
+  // On the vault's green card
+  static const palestGreen = Color(0xFFC9E0B2);
+  static const mutedTextOnGreen = Color(0xFF55713B);
+
+  // Shades of the lavender and green, for the onboarding's drawings
+  static const violet = Color(0xFF5D568F);
+  static const softViolet = Color(0xFF9C96C4);
+  static const paleGreen = Color(0xFFB4D394);
+  static const errorOnBlack = Color(0xFFFFB4AB);
 }

@@ -1,9 +1,6 @@
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/config/env.dart';
 
-/// The daily limit of every vault the app opens: 10 GNOT in any 24 hours.
-const vaultDailyLimitInUgnot = 10000000;
-
 /// Throws [WrongNetworkException] unless the node serves [Env.chainId].
 Future<void> ensureNodeServesOnyx(GnoRpcClient rpcClient) async {
   final nodeStatus = await rpcClient.fetchNodeStatus();

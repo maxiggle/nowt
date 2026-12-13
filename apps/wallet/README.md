@@ -5,11 +5,9 @@ protected by the phone's secure hardware.
 
 It joins the two packages: `gnowt_store` unwraps the seed after a biometric
 approval, and `gno_dart` builds, signs and broadcasts the transaction. Before
-the biometric prompt of every send, the app shows a readable preview of the
-transaction (realm, function, arguments, amount, fee, storage deposit). No
-blind signing of sends. Opening the vault at import is the one signature
-without a preview of its own: the import screen describes it before the
-user taps Import.
+the biometric prompt of every signature, for a send or for opening the vault,
+the app shows a readable preview of the transaction (realm, function,
+arguments, amount, fee, storage deposit). No blind signing.
 
 Identifiers: `app.gnowt.xyz` (iOS bundle ID and Android application ID).
 
@@ -21,91 +19,106 @@ gno.land team's transaction indexer,
 `https://indexer.onyx.testnets.gno.land/graphql/query`, which therefore sees
 the wallet's address.
 
-Every wallet the app keeps has a vault in the
-[vault realm](../../contracts/vault/README.md) on onyx-1,
-`gno.land/r/g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg/vault/v1`, and every
-send passes through it, so the realm holds sends to 10 GNOT in any 24
-hours. The vault's guardian is `g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg`.
-The app has no vault screen.
+The app holds GNOT in two accounts. The user switches between them by swiping
+the card at the top of the home screen, or by tapping the arrow on its edge:
 
-1. Import a wallet by typing its 12 to 24-word recovery phrase. The app
-   rejects a misspelled word or a failed BIP-39 checksum, derives the gnokey
-   address `m/44'/118'/0'/0/0` and stores the seed with `gnowt_store`
-   (first biometric prompt). It then opens the wallet's vault with
-   `OpenVault(guardian, 10000000)`, signed after a second biometric prompt.
-   A card reads "Wait, we are setting up your wallet" with a progress
-   indicator and the current step: protecting the wallet, checking the
-   vault, checking the GNOT covers the fee and storage deposit, opening the
-   vault, waiting for onyx-1 to confirm it. Before signing, the app checks
-   that the node serves onyx-1 and that the wallet holds the network fee
-   plus the storage deposit the chain locks for the new vault (about 0.345
-   GNOT on onyx-1). A wallet whose vault is already open is kept without
-   signing anything. The import screen says what opening the vault costs
-   before the user taps Import; the vault's own signature has no separate
-   preview.
-2. If the vault cannot be opened, the wallet is not kept yet and the import
-   screen shows a card with the reason, the address with a copy button, a
-   Retry button and "Use a different recovery phrase". Reasons are plain
-   language: no GNOT yet (fund from the faucet), too little for the fee
-   and storage deposit (with the amount needed, the balance and the
-   shortfall), biometric approval cancelled, onyx-1 unreachable, a vault
-   not confirmed within 30 seconds, or the guardian's own wallet. Retry
-   first looks for the vault, so a vault confirmed late is found, not
-   opened twice. Closing the app before the vault opens drops the
-   half-imported wallet; importing the phrase again picks up where it
-   stopped.
-3. The home screen shows the GNOT balance and, in the green pill, how much
-   more the vault lets the wallet send in any 24 hours. Send opens an empty
-   send, the button beside it scans an address from a QR code, and
-   Request shows the wallet's address to copy. The bell opens the
-   notifications: what needs attention, such as a missing vault, then GNOT
-   sent and received. The sheet below lists the addresses paid lately, the
-   last 30 days of sends as a curve, and recent activity; pull it up for
-   more, or pull down to refresh the balance and activity.
-4. Send GNOT: enter a `g1` address and an amount, then tap Review. The send
-   is one transaction of two vault calls: `Deposit` of the amount from the
-   wallet, then `Withdraw` of it to the recipient. A `Withdraw` over the
-   limit fails the whole transaction, so the chain enforces the limit even
-   if the app's checks are bypassed. Before the preview, and before any
-   signature, the app checks, in order: the node serves onyx-1; the
-   wallet has an account; the wallet has a vault; the amount is within
-   what the daily limit has left (the error names that amount and explains
-   that the limit frees up as each send passes 24 hours); the wallet holds
-   the amount, the storage deposit and the fee (the error names the
-   amount needed, the balance and the shortfall). Offline, the app cannot
-   check the vault, so it refuses to send. The preview lists the network,
-   sender, realm calls, recipient, amount, network fee, storage deposit and
-   the daily limit left after the send. Approve with Face ID or a
-   fingerprint. The app shows the transaction hash, block and gas used
-   once a block includes the transaction, or the hash alone if none does
-   within 30 seconds. If the vault refuses after the preview, for example
-   after a send from another phone, the app shows a plain-language reason,
-   never the realm's error text.
+- The **wallet** is the address itself. It sends GNOT directly, to anyone,
+  with no limit.
+- The **vault** is optional, and the user opens it when they want one. It is
+  kept in the [vault realm](../../contracts/vault/README.md) on onyx-1,
+  `gno.land/r/g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg/vault/v1`, which holds
+  what leaves it to a daily limit the user chose. Its guardian is
+  `g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg`.
+
+1. Set up a wallet. A short launch animation opens three pages about the app,
+   with one button: **Create wallet** makes a random seed, stores it with
+   `gnowt_store` and opens the home screen. It needs no network, no GNOT and
+   shows no recovery phrase. **I have a recovery phrase** imports a 12 to
+   24-word phrase instead: the app rejects a misspelled word or a failed
+   BIP-39 checksum and derives the gnokey address `m/44'/118'/0'/0/0`.
+   An iPhone keeps the stored seed when the app is deleted. Installed again,
+   the app offers to unlock that wallet with biometrics and replaces it only
+   after the user confirms deleting it.
+2. Open a vault, if wanted: swipe to its card and tap Open a vault.
+   Choose a limit for any 24 hours: 10, 50 or 100 GNOT, or a custom amount
+   above 0. Before the preview the app checks that the node serves onyx-1,
+   that the wallet has no vault yet and that it holds the network fee plus
+   the storage deposit (about 0.345 GNOT on onyx-1). The preview lists the
+   network, owner, guardian, limit, fee and deposit, then the
+   user approves with biometrics. If onyx-1 does not confirm the vault within
+   30 seconds, the next review looks for it before opening another.
+3. The home screen shows one account at a time: its balance, its buttons, and
+   in the sheet below the addresses it paid lately, its last 30 days of sends
+   as a curve, and its recent activity. While the app is open it checks the
+   wallet's balance every 5 seconds and reloads everything when it changed,
+   so GNOT that arrives shows up by itself. Pull the sheet up for more, or
+   down to reload at once.
+   - On the wallet, Send pays an address, the button beside it scans one from
+     a QR code, and Request shows the wallet's address to copy.
+   - On the vault, the green pill shows how much more it lets out in any 24
+     hours. Send and the scanner pay from the vault, and Add moves GNOT into
+     it from the wallet.
+
+   The bell opens the notifications: what needs attention, then GNOT sent and
+   received by either account.
+4. Send GNOT from either account: enter a `g1` address, typed or scanned, and
+   an amount, then tap Review. The vault's form also fills in the wallet's
+   own address, to move GNOT back. Add asks only for an amount. Each is one
+   transaction with one message:
+
+   | From | To | Message |
+   |---|---|---|
+   | wallet | an address | `MsgSend` |
+   | vault | an address | `MsgCall` of the realm's `Withdraw` |
+   | wallet | vault | `MsgCall` of the realm's `Deposit` |
+
+   The wallet always pays the network fee and any storage deposit. Before the
+   preview, and before any signature, the app checks, in order: the node
+   serves onyx-1; the wallet has an account; for the vault, that it is open
+   and that the amount is within its daily limit and its balance; and that
+   the wallet holds all it has to pay. Each error names the amounts. The app
+   refuses to send to the vault realm's own address, where GNOT would belong
+   to no vault and be lost. The preview lists the recipient, sender, amount,
+   network fee, storage deposit, the most the wallet pays in total, the
+   network and, when the vault pays, the daily limit left after the send. Approve with Face ID or a fingerprint. The app shows the
+   transaction hash, block and gas used once a block includes the
+   transaction, or the hash alone if none does within 30 seconds. If the
+   vault refuses after the preview, for example after a send from another
+   phone, the app shows a plain-language reason, never the realm's error
+   text.
 
 Storage deposits: gno.land locks ugnot from the caller for the realm state
 a call adds. The app measures each call's deposit on the node before
 signing (see `estimateFundedTransaction` in `gno_dart`), shows it, counts
 it in the funds check, and signs each call with `max_deposit` set to it, so
 the chain cannot lock more than the preview shows. On onyx-1, opening a
-vault locked 344,500 to 345,000 ugnot, and each send locked about 100,000
-to 137,000 ugnot, since the vault records every spend for 24 hours.
+vault locked 344,500 to 345,000 ugnot. A send that deposited and withdrew
+locked about 100,000 to 137,000 ugnot, since the vault records every spend
+for 24 hours; a deposit alone was measured at 100 ugnot. A direct send locks
+none.
 
 Known limits:
 
 - The vault realm exposes only what the daily limit has left, not when
   each earlier send leaves the 24-hour window, so the app explains the
   rolling window instead of naming a reset time.
+- Only the owner can add GNOT to a vault: v1 of the realm has no way for
+  someone else to pay into one, so the vault card has no QR code.
 - Withdrawals above the limit need the guardian; the app does not request
   them.
 - Activity covers the last 100 transactions that moved GNOT to or from the
-  wallet, whichever app sent them. Transactions that move none, such as
+  wallet or that it made in the vault realm, whichever app sent them. Transactions that move none, such as
   opening the vault, are not listed.
-- The app has no way to remove a wallet: uninstall it instead.
-- A wallet imported before vaults were added has no vault and cannot send:
-  reinstall the app and import it again.
-- The recovery phrase is a Dart `String` while it is in the import field,
-  since a text field can hold nothing else. Only the seed derived from it is
-  kept, in bytes that are zeroed after use.
+- A created wallet has no backup: its recovery phrase is never shown or kept,
+  only the seed derived from it. Losing the phone or changing its enrolled
+  biometrics loses the wallet, and so does deleting the app on Android. The
+  first screen says so.
+- The app cannot change a vault's limit after it is opened.
+- The app has no button to remove a wallet: uninstall it instead. On an
+  iPhone, then install it again and choose "Delete it and start over".
+- An imported recovery phrase is a Dart `String` while it is in the import
+  field, since a text field can hold nothing else. Only the seed derived from
+  it is kept, in bytes that are zeroed after use.
 - On iOS, storing and unlocking a seed needs a physical iPhone: the
   simulator cannot create a Secure Enclave key bound to biometrics. An
   Android emulator with an enrolled fingerprint can run the flow, though its
@@ -141,9 +154,10 @@ lib/
   app/                     the app widget
   core/                    settings, dependencies, text styles, colors
   services/                signing with the stored seed, public key storage
-  shared/utilities/        code that several features use
-  features/<name>/         home, notifications, send, transfers, wallet_setup
-    data_source/           reads from the network
+  shared/                  utilities and widgets that several features use
+  features/<name>/         home, notifications, send, transfers, vault_opening,
+                           wallet_setup
+    data_source/           reads from the network, or kept on the phone
     models/                the feature's data
     providers/             the Riverpod state behind its screens
     view/                  screens
@@ -162,7 +176,9 @@ flutter test integration_test   # end-to-end flow on a device
 
 ### Vault paths run on onyx-1
 
-Run on Dec 9, 2026 with the app's send and setup code against onyx-1, an in-memory
+Run on Dec 9, 2026 against onyx-1 with the app's code of that day, when
+importing a wallet also opened its vault with a fixed 10 GNOT limit and every
+send deposited into the vault and withdrew in one transaction, an in-memory
 seed store standing in for biometrics, the public gnodev test1 key and
 throwaway keys (TEST ONLY).
 
