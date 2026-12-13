@@ -9,6 +9,8 @@ import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
 import 'package:wallet/features/backup/widgets/backup_card.dart';
 import 'package:wallet/features/gnot_price/providers/gnot_price_provider.dart';
 import 'package:wallet/features/gnot_price/widgets/gnot_price_summary.dart';
+import 'package:wallet/features/guardian/providers/withdrawal_requests_provider.dart';
+import 'package:wallet/features/guardian/widgets/withdrawal_request_cards.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/home/widgets/home_action_row.dart';
 import 'package:wallet/features/home/widgets/home_header.dart';
@@ -33,6 +35,8 @@ const _recentTransferCount = 4;
 const _gapAboveSheet = 22.0;
 const _balanceCheckInterval = Duration(seconds: 5);
 const _priceCheckInterval = Duration(seconds: 30);
+const _requestCheckInterval = Duration(seconds: 15);
+const _guardedVaultCheckInterval = Duration(minutes: 1);
 
 class WalletHomeScreen extends ConsumerStatefulWidget {
   const WalletHomeScreen({super.key});
@@ -47,7 +51,10 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
   late final AppLifecycleListener _lifecycleListener;
   Timer? _balanceCheckTimer;
   Timer? _priceCheckTimer;
+  Timer? _requestCheckTimer;
+  Timer? _guardedVaultCheckTimer;
   bool _isCheckingBalance = false;
+  bool _isCheckingRequests = false;
   bool _shouldReadTransfersAgain = false;
 
   SendRoute get _sendRoute => switch (_selectedAccount) {
@@ -172,6 +179,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
           MediaQuery.paddingOf(context).bottom,
         ),
         children: [
+          WithdrawalRequestCards(onRefresh: _refresh),
           if (isBackupMissing) ...[
             const BackupCard(isBackedUp: false),
             const SizedBox(height: 10),
@@ -264,11 +272,21 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
       _priceCheckInterval,
       (_) => _checkForNewPrice(),
     );
+    _requestCheckTimer = Timer.periodic(
+      _requestCheckInterval,
+      (_) => _checkForRequests(),
+    );
+    _guardedVaultCheckTimer = Timer.periodic(
+      _guardedVaultCheckInterval,
+      (_) => ref.invalidate(guardedVaultOwnersProvider),
+    );
   }
 
   void _stopChecks() {
     _balanceCheckTimer?.cancel();
     _priceCheckTimer?.cancel();
+    _requestCheckTimer?.cancel();
+    _guardedVaultCheckTimer?.cancel();
   }
 
   Future<void> _checkForNewPrice() =>
@@ -302,6 +320,26 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
     }
   }
 
+  // A payment the guardian approved leaves the vault without changing the
+  // wallet's balance, so the end of a wait reloads everything.
+  Future<void> _checkForRequests() async {
+    if (_isCheckingRequests) return;
+    _isCheckingRequests = true;
+    try {
+      final shownRequests = ref.read(ownWithdrawalRequestsProvider).value;
+      final [ownRequests, _] = await Future.wait([
+        ref.refresh(ownWithdrawalRequestsProvider.future),
+        ref.refresh(guardedWithdrawalRequestsProvider.future),
+      ]);
+      if (!mounted) return;
+      if (ownRequests.length < (shownRequests?.length ?? 0)) await _refresh();
+    } on Exception {
+      // The requests on screen stay, and the next check tries again.
+    } finally {
+      _isCheckingRequests = false;
+    }
+  }
+
   Future<void> _refresh() async {
     // The indexer can list a transfer a little after the node counts it.
     _shouldReadTransfersAgain = true;
@@ -310,6 +348,9 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
       await Future.wait([
         ref.refresh(walletBalanceProvider.future),
         ref.refresh(transferHistoryProvider.future),
+        ref.refresh(guardedVaultOwnersProvider.future),
+        ref.refresh(guardedWithdrawalRequestsProvider.future),
+        ref.refresh(ownWithdrawalRequestsProvider.future),
       ]);
     } on Exception catch (exception) {
       // The screens show what failed; this only ends the refresh.

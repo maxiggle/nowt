@@ -27,6 +27,7 @@ const _friendAddress = 'g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg';
 void main() {
   late FakeGnoRpcClient rpcClient;
   late FakeTransferHistoryClient transferHistoryClient;
+  late FakeGuardedVaultClient guardedVaultClient;
   late FakeGnotPriceClient priceClient;
   late FakeGnotPriceStorage priceStorage;
   late FakeNowtStore seedStore;
@@ -44,6 +45,7 @@ void main() {
     backupFilePicker = FakeBackupFilePicker();
     rpcClient = FakeGnoRpcClient();
     transferHistoryClient = FakeTransferHistoryClient();
+    guardedVaultClient = FakeGuardedVaultClient();
     priceClient = FakeGnotPriceClient();
     priceStorage = FakeGnotPriceStorage();
     clipboardText = null;
@@ -82,6 +84,7 @@ void main() {
           transferHistoryClientProvider.overrideWithValue(
             transferHistoryClient,
           ),
+          guardedVaultClientProvider.overrideWithValue(guardedVaultClient),
           gnotPriceClientProvider.overrideWithValue(priceClient),
           gnotPriceStorageProvider.overrideWithValue(priceStorage),
         ],
@@ -419,6 +422,140 @@ void main() {
 
     expect(find.text('Sent'), findsOneWidget);
     expect(seedStore.promptReasons, ['Send 2 GNOT from your vault']);
+  });
+
+  group('a payment above the daily limit', () {
+    PendingVaultWithdrawal createPendingWithdrawal() => PendingVaultWithdrawal(
+      id: 1,
+      recipientAddress: _recipientAddress,
+      amountInUgnot: 4000000,
+      requestedAt: DateTime.now().toUtc(),
+    );
+    VaultGuardianship guardedBy(
+      String guardianAddress, {
+      bool isRequestWaiting = false,
+    }) => VaultGuardianship(
+      guardianAddress: guardianAddress,
+      pendingWithdrawals: [if (isRequestWaiting) createPendingWithdrawal()],
+    );
+
+    // Past the next check for requests, and the reload it can start.
+    Future<void> waitForRequestCheck(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks the guardian, then shows once it is paid', (
+      tester,
+    ) async {
+      rpcClient
+        ..vault = (
+          balanceInUgnot: 9000000,
+          remainingDailyLimitInUgnot: 2000000,
+        )
+        ..guardianshipsByOwner = {testAddress: guardedBy(_friendAddress)};
+      await pumpHomeScreen(tester);
+      await swipeToVault(tester);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ask your guardian'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, _recipientAddress);
+      await tester.enterText(find.byType(TextField).last, '4');
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Ask your guardian'));
+      await tester.pumpAndSettle();
+      expect(find.text('You ask to send'), findsOneWidget);
+      expect(find.text(_friendAddress), findsOneWidget);
+      await scrollTo(tester, find.text('Approve and ask'));
+      await tester.tap(find.text('Approve and ask'));
+      await tester.pumpAndSettle();
+      expect(find.text('Asked'), findsOneWidget);
+      expect(find.text('Sent'), findsNothing);
+
+      rpcClient.guardianshipsByOwner = {
+        testAddress: guardedBy(_friendAddress, isRequestWaiting: true),
+      };
+      await scrollTo(tester, find.text('Done'));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for your guardian'), findsOneWidget);
+      expect(find.text('9', findRichText: true), findsOneWidget);
+
+      // The guardian approves: the vault pays, the wallet stays as it was.
+      rpcClient
+        ..guardianshipsByOwner = {testAddress: guardedBy(_friendAddress)}
+        ..vault = (
+          balanceInUgnot: 5000000,
+          remainingDailyLimitInUgnot: 2000000,
+        );
+      await waitForRequestCheck(tester);
+
+      expect(find.text('Waiting for your guardian'), findsNothing);
+      expect(find.text('9', findRichText: true), findsNothing);
+    });
+
+    testWidgets('reaches the guardian by itself, who approves it', (
+      tester,
+    ) async {
+      await pumpHomeScreen(tester);
+      guardedVaultClient.ownerAddresses = {_friendAddress};
+      rpcClient.guardianshipsByOwner = {
+        _friendAddress: guardedBy(testAddress),
+      };
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Approve 4 GNOT?'), findsNothing);
+
+      rpcClient.guardianshipsByOwner = {
+        _friendAddress: guardedBy(testAddress, isRequestWaiting: true),
+      };
+      await waitForRequestCheck(tester);
+      expect(find.text('Approve 4 GNOT?'), findsOneWidget);
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Approve 4 GNOT?'));
+      await tester.pumpAndSettle();
+      expect(find.text(_recipientAddress), findsOneWidget);
+      expect(find.text('The vault of $_friendAddress'), findsOneWidget);
+      expect(find.textContaining('Call them'), findsOneWidget);
+      expect(seedStore.promptReasons, isEmpty);
+
+      await scrollTo(tester, find.text('Approve payment'));
+      await tester.tap(find.text('Approve payment'));
+      await tester.pumpAndSettle();
+      expect(find.text('Approved'), findsOneWidget);
+
+      rpcClient.guardianshipsByOwner = {
+        _friendAddress: guardedBy(testAddress),
+      };
+      await scrollTo(tester, find.text('Done'));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Approve 4 GNOT?'), findsNothing);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      guardedVaultClient.ownerAddresses = {_friendAddress};
+      rpcClient.guardianshipsByOwner = {
+        testAddress: guardedBy(_friendAddress, isRequestWaiting: true),
+        _friendAddress: guardedBy(testAddress, isRequestWaiting: true),
+      };
+      await pumpHomeScreen(tester, phoneSize: const Size(320, 568));
+
+      await scrollTo(tester, find.text('Waiting for your guardian'));
+      await tester.tap(find.text('Waiting for your guardian'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('Cancel request'));
+      await tester.tap(find.text('Cancel request'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('the vault card adds GNOT from the wallet', (tester) async {

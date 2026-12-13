@@ -9,6 +9,7 @@ import 'package:wallet/core/network/indexer_query.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
 import 'package:wallet/features/gnot_price/models/gnot_price.dart';
+import 'package:wallet/features/guardian/data_source/guarded_vault_client.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/services/backup_file_picker.dart';
@@ -125,6 +126,15 @@ class FakeTransferHistoryClient implements TransferHistoryClient {
       vaultTransfers: vaultTransfers,
     );
   }
+}
+
+class FakeGuardedVaultClient implements GuardedVaultClient {
+  /// The owners whose vaults named the user as their guardian.
+  Set<String> ownerAddresses = {};
+
+  @override
+  Future<Set<String>> fetchGuardedVaultOwners(String guardianAddress) async =>
+      ownerAddresses;
 }
 
 class FakeGnotPriceClient implements GnotPriceClient {
