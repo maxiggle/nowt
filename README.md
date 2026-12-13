@@ -24,6 +24,11 @@ This protects the seed at rest and gates every signature on the device owner's
 biometrics. It does not protect against an attacker who controls the running
 app process at the moment of signing.
 
+The wallet can also save a backup of the seed as a file, if the user asks for
+one. That file is outside the hardware's protection: it is encrypted with a
+password alone (Argon2id, AES-256-GCM), so it is as strong as the password.
+Making one needs a biometric approval.
+
 ## Modules
 
 | Module | Path | Language | Depends on | Published to |

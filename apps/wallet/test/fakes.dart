@@ -10,6 +10,8 @@ import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
 import 'package:wallet/features/gnot_price/models/gnot_price.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
+import 'package:wallet/services/backup_file_picker.dart';
+import 'package:wallet/services/backup_record_storage.dart';
 import 'package:wallet/services/public_key_storage.dart';
 
 class FakeGnowtStore implements GnowtStore {
@@ -58,6 +60,43 @@ class FakePublicKeyStorage implements PublicKeyStorage {
 
   @override
   Future<void> deletePublicKey() async => savedPublicKey = null;
+}
+
+class FakeBackupRecordStorage implements BackupRecordStorage {
+  String? backedUpAddress;
+
+  @override
+  Future<String?> loadBackedUpAddress() async => backedUpAddress;
+
+  @override
+  Future<void> saveBackedUpAddress(String address) async =>
+      backedUpAddress = address;
+}
+
+/// A place in the phone's file picker that holds one backup.
+class FakeBackupFilePicker implements BackupFilePicker {
+  Uint8List? backupFile;
+  bool isNextPickerCancelled = false;
+  Exception? nextFailure;
+
+  @override
+  Future<bool> saveBackup(Uint8List backupFile, {required DateTime now}) async {
+    if (_isCancelled()) return false;
+    this.backupFile = backupFile;
+    return true;
+  }
+
+  @override
+  Future<Uint8List?> pickBackup() async => _isCancelled() ? null : backupFile;
+
+  bool _isCancelled() {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    final isCancelled = isNextPickerCancelled;
+    isNextPickerCancelled = false;
+    return isCancelled;
+  }
 }
 
 class FakeTransferHistoryClient implements TransferHistoryClient {

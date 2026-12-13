@@ -12,12 +12,17 @@ class WalletLoading extends WalletSetupState {
   const WalletLoading();
 }
 
-/// No wallet on this phone, so it can create or import one.
+/// No wallet on this phone, so it can create, import or restore one.
 class WalletMissing extends WalletSetupState {
-  const WalletMissing({this.creationErrorMessage, this.importErrorMessage});
+  const WalletMissing({
+    this.creationErrorMessage,
+    this.importErrorMessage,
+    this.restoreErrorMessage,
+  });
 
   final String? creationErrorMessage;
   final String? importErrorMessage;
+  final String? restoreErrorMessage;
 }
 
 /// The phone holds a wallet's seed but not its public key, as on an iPhone

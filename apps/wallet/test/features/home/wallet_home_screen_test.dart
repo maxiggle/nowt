@@ -29,12 +29,17 @@ void main() {
   late FakeGnotPriceStorage priceStorage;
   late FakeGnowtStore seedStore;
   late FakePublicKeyStorage publicKeyStorage;
+  late FakeBackupRecordStorage backupRecordStorage;
+  late FakeBackupFilePicker backupFilePicker;
   String? clipboardText;
 
   setUp(() {
     seedStore = FakeGnowtStore()..storedSeed = deriveTestSeed();
     publicKeyStorage = FakePublicKeyStorage()
       ..savedPublicKey = deriveTestPublicKey();
+    backupRecordStorage = FakeBackupRecordStorage()
+      ..backedUpAddress = testAddress;
+    backupFilePicker = FakeBackupFilePicker();
     rpcClient = FakeGnoRpcClient();
     transferHistoryClient = FakeTransferHistoryClient();
     priceClient = FakeGnotPriceClient();
@@ -69,6 +74,8 @@ void main() {
         overrides: [
           seedStoreProvider.overrideWithValue(seedStore),
           publicKeyStorageProvider.overrideWithValue(publicKeyStorage),
+          backupRecordStorageProvider.overrideWithValue(backupRecordStorage),
+          backupFilePickerProvider.overrideWithValue(backupFilePicker),
           rpcClientProvider.overrideWithValue(rpcClient),
           transferHistoryClientProvider.overrideWithValue(
             transferHistoryClient,
@@ -711,7 +718,7 @@ void main() {
       ..balances = []
       ..vault = null;
     await pumpHomeScreen(tester);
-    expect(find.textContaining('No backup yet'), findsOneWidget);
+    expect(find.textContaining('Without a backup'), findsOneWidget);
 
     await tester.tap(find.text('Create wallet'));
     await tester.pumpAndSettle();
@@ -766,7 +773,7 @@ void main() {
     publicKeyStorage.savedPublicKey = null;
     await pumpHomeScreen(tester);
 
-    await tester.tap(find.text('I have a recovery phrase'));
+    await tester.tap(find.text('I already have a wallet'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), testMnemonic);
     await tester.tap(find.text('Import'));
@@ -774,6 +781,80 @@ void main() {
 
     expect(find.text('Recent Activity'), findsOneWidget);
     expect(publicKeyStorage.savedPublicKey, deriveTestPublicKey());
+  });
+
+  // Making the backup's key runs in an isolate, which needs real time.
+  Future<void> pumpUntilFound(WidgetTester tester, Finder finder) async {
+    for (var attempt = 0; attempt < 200 && !tester.any(finder); attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(finder, findsOneWidget);
+  }
+
+  testWidgets('backs up the wallet, and restores it on a new phone', (
+    tester,
+  ) async {
+    backupRecordStorage.backedUpAddress = null;
+    await pumpHomeScreen(tester);
+    await scrollTo(tester, find.text('Back up your wallet'));
+    await tester.tap(find.text('Back up your wallet'));
+    await tester.pumpAndSettle();
+
+    for (final field in [0, 1]) {
+      await tester.enterText(find.byType(TextField).at(field), 'TEST ONLY key');
+    }
+    await scrollTo(tester, find.text('Back up'));
+    await tester.tap(find.text('Back up'));
+    await pumpUntilFound(tester, find.text('Backup saved'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Back up your wallet'), findsNothing);
+    expect(backupRecordStorage.backedUpAddress, testAddress);
+
+    seedStore.storedSeed = null;
+    publicKeyStorage.savedPublicKey = null;
+    await tester.pumpWidget(const SizedBox());
+    await pumpHomeScreen(tester);
+    await tester.tap(find.text('I already have a wallet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore from a backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose backup file'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).hitTestable(),
+      'TEST ONLY key',
+    );
+    await tester.tap(find.text('Restore'));
+    await pumpUntilFound(tester, find.text('Recent Activity'));
+
+    expect(seedStore.storedSeed, deriveTestSeed());
+  });
+
+  testWidgets('a backed up wallet can be backed up again', (tester) async {
+    await pumpHomeScreen(tester);
+    expect(find.text('Back up your wallet'), findsNothing);
+
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wallet backup'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup password'), findsOneWidget);
+    // Shown or hidden, the keyboard must not change what the user types, or
+    // the password they know would not open the backup.
+    await tester.tap(find.byTooltip('Show password').first);
+    await tester.pumpAndSettle();
+    final passwordField = tester.widget<TextField>(
+      find.byType(TextField).first,
+    );
+    expect(passwordField.obscureText, isFalse);
+    expect(passwordField.smartDashesType, SmartDashesType.disabled);
+    expect(passwordField.smartQuotesType, SmartQuotesType.disabled);
   });
 
   testWidgets('deletes a locked wallet only once confirmed', (tester) async {

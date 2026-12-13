@@ -35,13 +35,17 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
 1. Set up a wallet. A short launch animation opens three pages about the app,
    with one button: **Create wallet** makes a random seed, stores it with
    `gnowt_store` and opens the home screen. It needs no network, no GNOT and
-   shows no recovery phrase. **I have a recovery phrase** imports a 12 to
-   24-word phrase instead: the app rejects a misspelled word or a failed
-   BIP-39 checksum and derives the gnokey address `m/44'/118'/0'/0/0`.
+   shows no recovery phrase. **I already have a wallet** brings one back
+   instead, in one of two ways. A 12 to 24-word recovery phrase: the app
+   rejects a misspelled word or a failed BIP-39 checksum and derives the
+   gnokey address `m/44'/118'/0'/0/0`. Or a [backup file](#backup) and its
+   password.
    An iPhone keeps the stored seed when the app is deleted. Installed again,
    the app offers to unlock that wallet with biometrics and replaces it only
    after the user confirms deleting it.
-2. Open a vault, if wanted: swipe to its card and tap Open a vault.
+2. Back up the wallet. The home screen asks for it until a backup is saved,
+   and the notifications screen always offers it. See [Backup](#backup).
+3. Open a vault, if wanted: swipe to its card and tap Open a vault.
    Choose a limit for any 24 hours: 10, 50 or 100 GNOT, or a custom amount
    above 0. Before the preview the app checks that the node serves onyx-1,
    that the wallet has no vault yet and that it holds the network fee plus
@@ -49,7 +53,7 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
    network, owner, guardian, limit, fee and deposit, then the
    user approves with biometrics. If onyx-1 does not confirm the vault within
    30 seconds, the next review looks for it before opening another.
-3. The home screen shows one account at a time: its balance, its buttons, and
+4. The home screen shows one account at a time: its balance, its buttons, and
    in the sheet below the addresses it paid lately, the price
    of GNOT, and its recent activity. While the app is open it checks the
    wallet's balance every 5 seconds and reloads everything when it changed,
@@ -69,7 +73,7 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
 
    The bell opens the notifications: what needs attention, then GNOT sent and
    received by either account.
-4. Send GNOT from either account: enter a `g1` address, typed or scanned, and
+5. Send GNOT from either account: enter a `g1` address, typed or scanned, and
    an amount, then tap Review. The vault's form also fills in the wallet's
    own address, to move GNOT back. Add asks only for an amount. Each is one
    transaction with one message:
@@ -105,8 +109,38 @@ locked about 100,000 to 137,000 ugnot, since the vault records every spend
 for 24 hours; a deposit alone was measured at 100 ugnot. A direct send locks
 none.
 
+### Backup
+
+A backup is the wallet's seed, encrypted with a password of at least 12
+characters, in one small file. The app hands it to the phone's own file
+picker, where the user chooses a place such as iCloud Drive or Google Drive.
+The app has no account with either, asks for no sign-in and never sees the
+user's other files. The same file restores the wallet on iOS and Android.
+
+The file is JSON:
+
+| Field | Value |
+|---|---|
+| `format`, `version` | `gnowt-wallet-backup`, `1` |
+| `saltBase64` | 16 random bytes |
+| `nonceBase64` | 12 random bytes |
+| `ciphertextBase64` | the 64-byte BIP-39 seed and its 16-byte tag, encrypted with AES-256-GCM, with `gnowt-wallet-backup-v1` as additional data |
+
+The AES key is Argon2id (version 1.3) of the password in UTF-8, with 64 MiB of
+memory, 3 iterations and 1 lane. Version 1 fixes these settings, so a file
+cannot ask for weaker ones. The file does not hold the wallet's address.
+
+The app makes the key before it asks for biometrics, so the seed is unlocked
+only while it is encrypted.
+
 Known limits:
 
+- A backup is protected by its password alone, not by the phone's hardware or
+  biometrics. Whoever has the file and guesses the password has the wallet.
+  Deleting or replacing the file does not change that for copies already made.
+- A forgotten backup password cannot be reset.
+- A backup holds the seed, not a recovery phrase, so only gnowt can open it.
+- The app knows that the user saved a file, not that the file is still there.
 - The GNOT price is the one on the open market, so it says nothing about the
   onyx-1 GNOT in the wallet, which has no value. Onbloc does not document the
   service, so it may change or stop without notice.
@@ -120,16 +154,16 @@ Known limits:
 - Activity covers the last 100 transactions that moved GNOT to or from the
   wallet or that it made in the vault realm, whichever app sent them. Transactions that move none, such as
   opening the vault, are not listed.
-- A created wallet has no backup: its recovery phrase is never shown or kept,
-  only the seed derived from it. Losing the phone or changing its enrolled
+- A created wallet's recovery phrase is never shown or kept, only the seed
+  derived from it. Without a backup, losing the phone or changing its enrolled
   biometrics loses the wallet, and so does deleting the app on Android. The
   first screen says so.
 - The app cannot change a vault's limit after it is opened.
 - The app has no button to remove a wallet: uninstall it instead. On an
   iPhone, then install it again and choose "Delete it and start over".
-- An imported recovery phrase is a Dart `String` while it is in the import
-  field, since a text field can hold nothing else. Only the seed derived from
-  it is kept, in bytes that are zeroed after use.
+- An imported recovery phrase and a backup password are Dart `String`s while
+  they are in their fields, since a text field can hold nothing else. Only the
+  seed is kept, in bytes that are zeroed after use.
 - On iOS, storing and unlocking a seed needs a physical iPhone: the
   simulator cannot create a Secure Enclave key bound to biometrics. An
   Android emulator with an enrolled fingerprint can run the flow, though its
@@ -164,10 +198,11 @@ lib/
   main.dart                wiring and startup
   app/                     the app widget
   core/                    settings, dependencies, text styles, colors
-  services/                signing with the stored seed, public key storage
+  services/                signing with the stored seed, backup files, public key
+                           storage
   shared/                  utilities and widgets that several features use
-  features/<name>/         gnot_price, home, notifications, receive, send,
-                           transfers, vault_opening, wallet_setup
+  features/<name>/         backup, gnot_price, home, notifications, receive,
+                           send, transfers, vault_opening, wallet_setup
     data_source/           reads from the network, or kept on the phone
     models/                the feature's data
     providers/             the Riverpod state behind its screens

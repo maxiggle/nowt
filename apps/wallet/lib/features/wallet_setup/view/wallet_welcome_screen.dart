@@ -97,8 +97,8 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
       _ActionArea(
         children: [
           Text(
-            'No backup yet: lose this phone, delete the app or change your '
-            'biometrics and the wallet is gone. Keep only small amounts.',
+            'Back up your wallet once it is open. Without a backup, losing '
+            'this phone or changing your biometrics loses it.',
             textAlign: TextAlign.center,
             style: AppTextStyles.smRegular(
               context,
@@ -111,7 +111,7 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
             onPressed: _walletSetup.createWallet,
           ),
           _SecondaryButton(
-            label: 'I have a recovery phrase',
+            label: 'I already have a wallet',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const WalletImportScreen(),

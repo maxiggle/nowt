@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ import '../../fixtures/test_account.dart';
 void main() {
   late FakeGnowtStore seedStore;
   late FakePublicKeyStorage publicKeyStorage;
+  late FakeBackupRecordStorage backupRecordStorage;
   late FakeGnoRpcClient rpcClient;
   late ProviderContainer container;
   late WalletSetupNotifier walletSetup;
@@ -21,11 +23,13 @@ void main() {
   setUp(() async {
     seedStore = FakeGnowtStore();
     publicKeyStorage = FakePublicKeyStorage();
+    backupRecordStorage = FakeBackupRecordStorage();
     rpcClient = FakeGnoRpcClient();
     container = ProviderContainer.test(
       overrides: [
         seedStoreProvider.overrideWithValue(seedStore),
         publicKeyStorageProvider.overrideWithValue(publicKeyStorage),
+        backupRecordStorageProvider.overrideWithValue(backupRecordStorage),
         rpcClientProvider.overrideWithValue(rpcClient),
       ],
     );
@@ -44,6 +48,7 @@ void main() {
     expect(readWallet().address, testAddress);
     expect(seedStore.storedSeed, hasLength(64));
     expect(publicKeyStorage.savedPublicKey, readWallet().publicKey);
+    expect(backupRecordStorage.backedUpAddress, testAddress);
   });
 
   test('importWallet rejects a phrase with a missing word', () async {
@@ -128,6 +133,7 @@ void main() {
     expect(publicKeyStorage.savedPublicKey, readWallet().publicKey);
     expect(seedStore.promptReasons, ['Protect your wallet']);
     expect(rpcClient.submittedTransactions, isEmpty);
+    expect(backupRecordStorage.backedUpAddress, isNull);
 
     await walletSetup.removeWallet();
     await walletSetup.createWallet();
@@ -151,6 +157,50 @@ void main() {
     await [walletSetup.createWallet(), walletSetup.createWallet()].wait;
 
     expect(seedStore.promptReasons, ['Protect your wallet']);
+  });
+
+  group('restoreWallet', () {
+    final backupFile = File(
+      'test/fixtures/backup_made_with_openssl.json',
+    ).readAsBytesSync();
+    String? readRestoreError() =>
+        (readSetup() as WalletMissing).restoreErrorMessage;
+
+    test('brings back the wallet in a backup', () async {
+      await walletSetup.restoreWallet(backupFile, 'TEST ONLY pässword');
+
+      expect(readWallet().address, testAddress);
+      expect(seedStore.storedSeed, deriveTestSeed());
+      expect(seedStore.promptReasons, ['Protect your wallet']);
+      expect(publicKeyStorage.savedPublicKey, deriveTestPublicKey());
+      expect(backupRecordStorage.backedUpAddress, testAddress);
+    });
+
+    test('keeps no wallet when the password is wrong', () async {
+      await walletSetup.restoreWallet(backupFile, 'TEST ONLY wrong');
+
+      expect(readRestoreError(), contains('password'));
+      expect(seedStore.promptReasons, isEmpty);
+      expect(publicKeyStorage.savedPublicKey, isNull);
+    });
+
+    test('keeps no wallet when the file is not a backup', () async {
+      await walletSetup.restoreWallet(Uint8List(3), 'TEST ONLY pässword');
+
+      expect(readRestoreError(), contains('not a gnowt backup'));
+      expect(seedStore.promptReasons, isEmpty);
+    });
+
+    test('can be tried again once the prompt is cancelled', () async {
+      seedStore.nextPromptFailure = const BiometricCancelledException();
+      await walletSetup.restoreWallet(backupFile, 'TEST ONLY pässword');
+      expect(readRestoreError(), contains('biometrics'));
+      expect(backupRecordStorage.backedUpAddress, isNull);
+
+      await walletSetup.restoreWallet(backupFile, 'TEST ONLY pässword');
+
+      expect(readWallet().address, testAddress);
+    });
   });
 
   group('with a seed but no public key, as after a reinstall', () {
