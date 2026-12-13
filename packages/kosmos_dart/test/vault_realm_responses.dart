@@ -8,6 +8,12 @@
 // Withdraw's raised to the 103700 ugnot the chain asked for. The open
 // simulations are an OpenVault by a throwaway address holding 0.01 GNOT,
 // with max_deposit at 1 ugnot and then at 345000 ugnot.
+//
+// The rendered pages were captured on Dec 13, 2026 through
+// rpc.apollo-validator.eu/gnoland-onyx. The one with withdrawals waiting
+// comes from a local gnodev chain, with the addresses and amounts replaced.
+
+import 'dart:convert';
 
 const sendCappedAt1Response = '''
 {
@@ -165,3 +171,83 @@ const vaultNotFoundResponse = r'''
   }
 }
 ''';
+
+const renderedVaultResponse = '''
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "response": {
+      "ResponseBase": {
+        "Error": null,
+        "Data": "IyBWYXVsdCBvZiBnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1Cgp8IEZpZWxkIHwgVmFsdWUgfAp8IC0tLSB8IC0tLSB8CnwgR3VhcmRpYW4gfCBnMTZwdDB4MzBjMGgwNHI0MmhudTM3dXdycHJyN3FtdTY3ZWRzZXpnIHwKfCBCYWxhbmNlIHwgMCB1Z25vdCB8CnwgRGFpbHkgbGltaXQgfCAxMDAwMDAwMCB1Z25vdCB8CnwgTGVmdCBpbiB0aGUgbGFzdCAyNCBob3VycyB8IDEwMDAwMDAwIHVnbm90IHwKCiMjIFdpdGhkcmF3YWxzIHdhaXRpbmcgZm9yIHRoZSBndWFyZGlhbgoKTm9uZS4KCiMjIFJ1bGUgY2hhbmdlIHdhaXRpbmcgZm9yIHRoZSBndWFyZGlhbgoKTm9uZS4K",
+        "Events": null,
+        "Log": "",
+        "Info": ""
+      },
+      "Key": null,
+      "Value": null,
+      "Proof": null,
+      "Height": "0"
+    }
+  }
+}
+''';
+
+const renderedVaultNotFoundResponse = '''
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "response": {
+      "ResponseBase": {
+        "Error": null,
+        "Data": "IyBWYXVsdCBub3QgZm91bmQKClRoaXMgYWRkcmVzcyBoYXMgbm8gdmF1bHQuCg==",
+        "Events": null,
+        "Log": "",
+        "Info": ""
+      },
+      "Key": null,
+      "Value": null,
+      "Proof": null,
+      "Height": "0"
+    }
+  }
+}
+''';
+
+const renderedVaultWithPendingWithdrawals = '''
+# Vault of g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5
+
+| Field | Value |
+| --- | --- |
+| Guardian | g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg |
+| Balance | 94000000 ugnot |
+| Daily limit | 10000000 ugnot |
+| Left in the last 24 hours | 4000000 ugnot |
+
+## Withdrawals waiting for the guardian
+
+| Id | Recipient | Amount | Requested |
+| --- | --- | --- | --- |
+| 1 | g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj | 50000000 ugnot | 2026-12-13T20:48:39Z |
+| 3 | g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg | 12500000 ugnot | 2026-12-13T20:48:41Z |
+
+## Rule change waiting for the guardian
+
+None.
+''';
+
+/// The node's answer to a vm/qrender that returns [markdown].
+String encodeRenderResponse(String markdown) => jsonEncode({
+  'jsonrpc': '2.0',
+  'id': 1,
+  'result': {
+    'response': {
+      'ResponseBase': {
+        'Error': null,
+        'Data': base64.encode(utf8.encode(markdown)),
+      },
+    },
+  },
+});
