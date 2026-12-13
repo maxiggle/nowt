@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
-import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/home/widgets/home_action_row.dart';
 import 'package:wallet/features/home/widgets/home_header.dart';
@@ -13,6 +12,7 @@ import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/home/widgets/send_again_grid.dart';
 import 'package:wallet/features/home/widgets/sent_transfer_chart_card.dart';
 import 'package:wallet/features/notifications/view/notifications_screen.dart';
+import 'package:wallet/features/receive/view/receive_screen.dart';
 import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/features/send/view/scan_address_screen.dart';
 import 'package:wallet/features/send/view/send_screen.dart';
@@ -129,7 +129,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
         onSend: _openSendScreen,
         onScanRecipient: _sendToScannedAddress,
         fillLabel: 'Request',
-        onFill: _showRequestSheet,
+        onFill: _openReceiveScreen,
       );
     }
     final walletBalance = ref.watch(walletBalanceProvider).value;
@@ -319,51 +319,9 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
     }
   }
 
-  Future<void> _showRequestSheet() async {
-    final address = ref.read(readyWalletProvider).address;
-    final isCopyRequested = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: HomeColors.card,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
-            children: [
-              Text(
-                'Your address',
-                style: AppTextStyles.baseSemiBold(context),
-              ),
-              SelectableText(
-                address,
-                style: AppTextStyles.baseRegular(context),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(54),
-                ),
-                onPressed: () => Navigator.of(sheetContext).pop(true),
-                child: const Text('Copy address'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (isCopyRequested ?? false) {
-      await Clipboard.setData(ClipboardData(text: address));
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Address copied')));
-    }
-  }
+  Future<void> _openReceiveScreen() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const ReceiveScreen()),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {

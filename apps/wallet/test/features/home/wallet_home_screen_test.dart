@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/app/app.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
+import 'package:wallet/features/receive/widgets/address_qr_code.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
@@ -77,12 +78,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Request shows the address and copies it', (tester) async {
+  testWidgets('Request shows the address as a QR code and copies it', (
+    tester,
+  ) async {
     await pumpHomeScreen(tester);
 
     await tester.tap(find.text('Request'));
     await tester.pumpAndSettle();
     expect(find.text(testAddress), findsOneWidget);
+    expect(
+      tester.widget<AddressQrCode>(find.byType(AddressQrCode)).address,
+      testAddress,
+    );
     await tester.tap(find.text('Copy address'));
     await tester.pumpAndSettle();
 
@@ -437,12 +444,20 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('sending fits a small phone with large text', (
+  testWidgets('send and receive fit a small phone with large text', (
     tester,
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpHomeScreen(tester, phoneSize: const Size(320, 568));
+    await tester.tap(find.text('Request'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Copy address'));
+    expect(find.text('Copy address').hitTestable(), findsOneWidget);
+    await scrollTo(tester, find.byType(BackButton));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '2.123456');
