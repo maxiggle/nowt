@@ -68,7 +68,87 @@ void main() {
     });
   });
 
-  test('readVaultRefusal names the daily limit and a missing vault', () {
+  group('fetchVaultGuardianship', () {
+    (GnoRpcClient, List<String>) createClientRendering(String response) {
+      final queries = <String>[];
+      final httpClient = MockClient((request) async {
+        final requestBody = jsonDecode(request.body) as Map<String, Object?>;
+        final parameters = requestBody['params']! as Map<String, Object?>;
+        queries.add(
+          utf8.decode(base64.decode(parameters['data']! as String)),
+        );
+        return http.Response(response, 200);
+      });
+      return (GnoRpcClient(rpcUrl, httpClient: httpClient), queries);
+    }
+
+    test('reads the guardian when nothing waits for them', () async {
+      final (client, queries) = createClientRendering(renderedVaultResponse);
+
+      final guardianship = await client.fetchVaultGuardianship(
+        vaultPackagePath,
+        ownerAddress,
+      );
+
+      expect(guardianship!.guardianAddress, guardianAddress);
+      expect(guardianship.pendingWithdrawals, isEmpty);
+      expect(queries, ['$vaultPackagePath:$ownerAddress']);
+    });
+
+    test('reads each withdrawal that waits', () async {
+      final (client, _) = createClientRendering(
+        encodeRenderResponse(renderedVaultWithPendingWithdrawals),
+      );
+
+      final guardianship = await client.fetchVaultGuardianship(
+        vaultPackagePath,
+        ownerAddress,
+      );
+
+      final [first, second] = guardianship!.pendingWithdrawals;
+      expect(first.id, 1);
+      expect(first.recipientAddress, recipientAddress);
+      expect(first.amountInUgnot, 50000000);
+      expect(second.id, 3);
+      expect(second.recipientAddress, guardianAddress);
+      expect(second.amountInUgnot, 12500000);
+      expect(first.requestedAt.isUtc, isTrue);
+    });
+
+    test('returns null for an owner with no vault', () async {
+      final (client, _) = createClientRendering(
+        renderedVaultNotFoundResponse,
+      );
+
+      expect(
+        await client.fetchVaultGuardianship(vaultPackagePath, ownerAddress),
+        isNull,
+      );
+    });
+
+    test('refuses a page that is not a vault', () async {
+      final (client, _) = createClientRendering(
+        encodeRenderResponse('# Counter\n\n3\n'),
+      );
+
+      await expectLater(
+        client.fetchVaultGuardianship(vaultPackagePath, ownerAddress),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects a malformed address before querying', () async {
+      final (client, queries) = createClientRendering(renderedVaultResponse);
+
+      await expectLater(
+        client.fetchVaultGuardianship(vaultPackagePath, 'g1nope'),
+        throwsA(isA<InvalidAddressException>()),
+      );
+      expect(queries, isEmpty);
+    });
+  });
+
+  test('readVaultRefusal names why the realm refused', () {
     expect(
       readVaultRefusal(
         'vault: amount is above what the daily limit allows; '
@@ -80,7 +160,19 @@ void main() {
       readVaultRefusal('vault: this address has no vault'),
       VaultRefusal.vaultNotFound,
     );
-    expect(readVaultRefusal('vault: balance is too low'), isNull);
+    expect(
+      readVaultRefusal('vault: balance is too low'),
+      VaultRefusal.insufficientBalance,
+    );
+    expect(
+      readVaultRefusal('vault: no pending withdrawal with this id'),
+      VaultRefusal.withdrawalNotFound,
+    );
+    expect(
+      readVaultRefusal("vault: only the vault's guardian can approve"),
+      VaultRefusal.notGuardian,
+    );
+    expect(readVaultRefusal('vault: amount must be positive'), isNull);
   });
 
   test('buildOpenVaultCall calls OpenVault with the guardian and limit', () {
@@ -125,6 +217,50 @@ void main() {
     expect(withdraw.functionName, 'Withdraw');
     expect(withdraw.arguments, [recipientAddress, '1500000']);
     expect(withdraw.sendInUgnot, 0);
+  });
+
+  test('buildVaultWithdrawalRequestCall asks for the payment', () {
+    final request = buildVaultWithdrawalRequestCall(
+      packagePath: vaultPackagePath,
+      ownerAddress: ownerAddress,
+      recipientAddress: recipientAddress,
+      amountInUgnot: 50000000,
+    );
+
+    expect(request.callerAddress, ownerAddress);
+    expect(request.packagePath, vaultPackagePath);
+    expect(request.functionName, 'RequestWithdrawal');
+    expect(request.arguments, [recipientAddress, '50000000']);
+    expect(request.sendInUgnot, 0);
+  });
+
+  test('buildVaultWithdrawalCancellationCall names the withdrawal', () {
+    final cancellation = buildVaultWithdrawalCancellationCall(
+      packagePath: vaultPackagePath,
+      ownerAddress: ownerAddress,
+      withdrawalId: 3,
+    );
+
+    expect(cancellation.callerAddress, ownerAddress);
+    expect(cancellation.packagePath, vaultPackagePath);
+    expect(cancellation.functionName, 'CancelWithdrawal');
+    expect(cancellation.arguments, ['3']);
+    expect(cancellation.sendInUgnot, 0);
+  });
+
+  test('buildVaultWithdrawalApprovalCall is signed by the guardian', () {
+    final approval = buildVaultWithdrawalApprovalCall(
+      packagePath: vaultPackagePath,
+      guardianAddress: guardianAddress,
+      ownerAddress: ownerAddress,
+      withdrawalId: 3,
+    );
+
+    expect(approval.callerAddress, guardianAddress);
+    expect(approval.packagePath, vaultPackagePath);
+    expect(approval.functionName, 'ApproveWithdrawal');
+    expect(approval.arguments, [ownerAddress, '3']);
+    expect(approval.sendInUgnot, 0);
   });
 
   test('buildVaultSendCalls deposits the amount, then withdraws it', () {

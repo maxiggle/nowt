@@ -213,6 +213,35 @@ if (vault == null) {
 }
 ```
 
+Above the limit, the owner asks the vault's guardian, who approves from
+their own account:
+
+```dart
+final request = buildVaultWithdrawalRequestCall(
+  packagePath: vaultPackagePath,
+  ownerAddress: address,
+  recipientAddress: recipientAddress,
+  amountInUgnot: amountInUgnot,
+);
+
+// On the guardian's side.
+final guardianship = await rpcClient.fetchVaultGuardianship(
+  vaultPackagePath,
+  ownerAddress,
+);
+for (final withdrawal in guardianship!.pendingWithdrawals) {
+  print('${withdrawal.amountInUgnot} to ${withdrawal.recipientAddress}');
+  final approval = buildVaultWithdrawalApprovalCall(
+    packagePath: vaultPackagePath,
+    guardianAddress: guardianAddress,
+    ownerAddress: ownerAddress,
+    withdrawalId: withdrawal.id,
+  );
+}
+```
+
+`buildVaultWithdrawalCancellationCall` lets the owner take a request back.
+
 `readVaultRefusal` turns a realm panic's `reason` into a `VaultRefusal`,
 such as `dailyLimitExceeded`, so an app can show its own message.
 
