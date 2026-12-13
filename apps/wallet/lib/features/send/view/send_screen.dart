@@ -67,10 +67,24 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       },
       actions: [
         TransactionErrorMessage(editing.errorMessage),
-        PrimaryButton(
-          label: editing.isEstimating ? 'Estimating fee…' : 'Review',
-          onPressed: editing.isEstimating ? null : _reviewSend,
-        ),
+        if (editing.canAskGuardian) ...[
+          PrimaryButton(
+            label: 'Ask your guardian',
+            onPressed: () => _reviewSend(mayAskGuardian: true),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.black,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: _reviewSend,
+            child: const Text('Review again'),
+          ),
+        ] else
+          PrimaryButton(
+            label: editing.isEstimating ? 'Estimating fee…' : 'Review',
+            onPressed: editing.isEstimating ? null : _reviewSend,
+          ),
       ],
       children: [
         if (_route != SendRoute.walletToVault) ...[
@@ -143,12 +157,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         '${_formatGnot(vault.remainingDailyLimitInUgnot)} left to send today';
   }
 
-  Future<void> _reviewSend() {
+  Future<void> _reviewSend({bool mayAskGuardian = false}) {
     // The keyboard would cover an error.
     FocusManager.instance.primaryFocus?.unfocus();
     return _sendNotifier.reviewSend(
       recipientAddress: _recipientAddressController.text,
       gnotAmountText: _gnotAmountController.text,
+      mayAskGuardian: mayAskGuardian,
     );
   }
 
@@ -156,6 +171,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   // before the biometric prompt: no blind signing.
   Widget _buildPreview(SendReviewing reviewing) {
     final SendReviewing(pendingSend: send, :isSending) = reviewing;
+    final isGuardianAsked = send.guardianAddress != null;
     return TransactionStep(
       title: 'Check before approving',
       actions: [
@@ -164,6 +180,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           label: switch ((_route, isSending)) {
             (SendRoute.walletToVault, true) => 'Adding…',
             (SendRoute.walletToVault, false) => 'Approve and add',
+            (_, true) when isGuardianAsked => 'Asking…',
+            (_, false) when isGuardianAsked => 'Approve and ask',
             (_, true) => 'Sending…',
             (_, false) => 'Approve and send',
           },
@@ -180,7 +198,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       ],
       children: [
         TransactionReceipt(
-          heading: _route == SendRoute.walletToVault ? 'You add' : 'You send',
+          heading: switch (_route) {
+            SendRoute.walletToVault => 'You add',
+            _ when isGuardianAsked => 'You ask to send',
+            _ => 'You send',
+          },
           amount: _formatGnot(send.amountInUgnot),
           lineGroups: [
             [
@@ -191,6 +213,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                     ? 'Your vault'
                     : send.walletAddress,
               ),
+              if (send.guardianAddress case final guardianAddress?)
+                ReceiptLine(
+                  label: 'Guardian, who has to approve it',
+                  value: guardianAddress,
+                ),
             ],
             _buildCostLines(send),
             _buildChainLines(send),
@@ -235,9 +262,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       confirmedSend: send,
       confirmedTransaction: transaction,
     ) = confirmed;
-    final isAddingToVault = _route == SendRoute.walletToVault;
+    final (title, heading) = switch (_route) {
+      SendRoute.walletToVault => ('Added', 'You added'),
+      _ when send.guardianAddress != null => ('Asked', 'You asked to send'),
+      _ => ('Sent', 'You sent'),
+    };
     return TransactionStep(
-      title: isAddingToVault ? 'Added' : 'Sent',
+      title: title,
       actions: [
         PrimaryButton(
           label: 'Done',
@@ -254,10 +285,19 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           ),
         ),
         TransactionReceipt(
-          heading: isAddingToVault ? 'You added' : 'You sent',
+          heading: heading,
           amount: _formatGnot(send.amountInUgnot),
           lineGroups: [
-            [ReceiptLine(label: 'To', value: _describeRecipient(send))],
+            [
+              ReceiptLine(label: 'To', value: _describeRecipient(send)),
+              if (send.guardianAddress case final guardianAddress?) ...[
+                ReceiptLine(label: 'Guardian', value: guardianAddress),
+                const ReceiptLine(
+                  label: 'Status',
+                  value: 'Not sent yet. Your guardian can approve it in nowt.',
+                ),
+              ],
+            ],
             [
               ReceiptLine(
                 label: 'Transaction hash',
