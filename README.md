@@ -9,6 +9,11 @@ the phone's secure hardware. Built for the Gnome Tavern Hackathon.
   behind biometrics.
 - The vault realm: a daily spend limit with guardian approval, on onyx-1.
 
+In nowt, the user keeps savings in a vault and chooses someone they trust as
+its guardian. Small payments need only the user. Larger ones wait until the
+guardian approves them on their own phone, so a stolen key cannot empty the
+vault in one go.
+
 ## Threat model
 
 The gno.land key is **hardware-protected, not hardware-signed**.
