@@ -19,8 +19,8 @@ vaultOpeningProvider =
       VaultOpeningNotifier.new,
     );
 
-/// Opens the wallet's vault: choose a daily limit, review what it costs,
-/// approve with biometrics.
+/// Opens the wallet's vault: choose a daily limit and a guardian, review
+/// what it costs, approve with biometrics.
 class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
   late WalletReady _wallet;
   late NowtStore _seedStore;
@@ -36,9 +36,13 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
     return const VaultLimitChoosing();
   }
 
-  /// Checks that a vault limited to [gnotAmountText] a day can be opened and
-  /// estimates its cost, so the preview shows only what the chain accepts.
-  Future<void> reviewVault(String gnotAmountText) async {
+  /// Checks that a vault limited to [gnotAmountText] a day and guarded by
+  /// [guardianAddress] can be opened and estimates its cost, so the preview
+  /// shows only what the chain accepts.
+  Future<void> reviewVault(
+    String gnotAmountText, {
+    required String guardianAddress,
+  }) async {
     final dailyLimitInUgnot = parseGnotAmountToUgnot(gnotAmountText);
     if (dailyLimitInUgnot == null || dailyLimitInUgnot == 0) {
       state = const VaultLimitChoosing(
@@ -46,17 +50,36 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
       );
       return;
     }
+    final trimmedGuardianAddress = guardianAddress.trim();
+    final guardianProblem = _describeGuardianProblem(
+      trimmedGuardianAddress,
+      ownerAddress: _wallet.address,
+    );
+    if (guardianProblem != null) {
+      state = VaultLimitChoosing(errorMessage: guardianProblem);
+      return;
+    }
     state = const VaultLimitChoosing(isEstimating: true);
     try {
-      _showIfMounted(await _checkVault(dailyLimitInUgnot));
+      _showIfMounted(
+        await _checkVault(
+          dailyLimitInUgnot,
+          guardianAddress: trimmedGuardianAddress,
+        ),
+      );
     } on Exception catch (exception) {
       _showIfMounted(
-        VaultLimitChoosing(errorMessage: _describeOpeningFailure(exception)),
+        VaultLimitChoosing(
+          errorMessage: _describeOpeningFailure(exception),
+          isShortOfFunds:
+              exception is InsufficientFundsException ||
+              exception is AccountNotFoundException,
+        ),
       );
     }
   }
 
-  void chooseAnotherLimit() => state = const VaultLimitChoosing();
+  void changeRules() => state = const VaultLimitChoosing();
 
   /// Signs the reviewed vault after a biometric prompt and broadcasts it.
   Future<void> approveAndOpen() async {
@@ -112,12 +135,12 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
 
   // Fee and funds are checked before the preview, so no gas is spent on an
   // opening the chain would refuse.
-  Future<VaultOpeningState> _checkVault(int dailyLimitInUgnot) async {
+  Future<VaultOpeningState> _checkVault(
+    int dailyLimitInUgnot, {
+    required String guardianAddress,
+  }) async {
     await ensureNodeServesOnyx(_rpcClient);
     final ownerAddress = _wallet.address;
-    if (ownerAddress == Env.vaultGuardianAddress) {
-      throw const _GuardianWalletException();
-    }
     final existingVault = await _rpcClient.fetchVault(
       Env.vaultPackagePath,
       ownerAddress,
@@ -128,13 +151,14 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
       buildOpenVaultCall(
         packagePath: Env.vaultPackagePath,
         ownerAddress: ownerAddress,
-        guardianAddress: Env.vaultGuardianAddress,
+        guardianAddress: guardianAddress,
         dailyLimitInUgnot: dailyLimitInUgnot,
       ),
     ].estimateFundedTransaction(_rpcClient, publicKey: _wallet.publicKey);
     return VaultReviewing(
       PendingVault(
         ownerAddress: ownerAddress,
+        guardianAddress: guardianAddress,
         dailyLimitInUgnot: dailyLimitInUgnot,
         storageDepositInUgnot: funded.storageDepositInUgnot,
         fee: funded.fee,
@@ -144,6 +168,24 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
   }
 }
 
+String? _describeGuardianProblem(
+  String guardianAddress, {
+  required String ownerAddress,
+}) {
+  if (!isValidAddress(guardianAddress)) {
+    return "Enter your guardian's g1 address, and check it for typos.";
+  }
+  // The realm refuses the first, and nobody could approve for the second.
+  if (guardianAddress == ownerAddress) {
+    return 'That is your own address. Your guardian has to be someone else.';
+  }
+  if (guardianAddress == Env.vaultRealmAddress) {
+    return 'That address belongs to the vault realm, which cannot approve '
+        'anything. Enter the address of someone you trust.';
+  }
+  return null;
+}
+
 String _describeOpeningFailure(Exception exception) => switch (exception) {
   InsufficientFundsException() =>
     '${describeShortfall(exception, purpose: 'Opening your vault')} Add GNOT '
@@ -151,9 +193,6 @@ String _describeOpeningFailure(Exception exception) => switch (exception) {
   AccountNotFoundException() =>
     'Your wallet has no GNOT on onyx-1 yet, and opening a vault needs about '
         '0.35. Add some from the onyx-1 faucet, then try again.',
-  _GuardianWalletException() =>
-    "This wallet is nowt's vault guardian, so it cannot have a vault of its "
-        'own.',
   BiometricCancelledException() =>
     'Not opened: the biometric approval was cancelled.',
   BiometricUnavailableException() => biometricsMissingMessage,
@@ -166,8 +205,3 @@ String _describeOpeningFailure(Exception exception) => switch (exception) {
         'try again.',
   _ => 'onyx-1 did not open your vault. Try again in a minute.',
 };
-
-/// The guardian cannot guard a vault of its own, so the realm refuses it.
-class _GuardianWalletException implements Exception {
-  const _GuardianWalletException();
-}

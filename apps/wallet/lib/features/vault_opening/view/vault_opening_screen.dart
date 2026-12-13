@@ -7,6 +7,7 @@ import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/vault_opening/providers/vault_opening_provider.dart';
 import 'package:wallet/features/vault_opening/providers/vault_opening_state.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
+import 'package:wallet/shared/widgets/address_field.dart';
 import 'package:wallet/shared/widgets/copyable_address.dart';
 import 'package:wallet/shared/widgets/primary_button.dart';
 import 'package:wallet/shared/widgets/transaction_receipt.dart';
@@ -27,6 +28,7 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
     text: _suggestedLimitsInGnot.first,
   );
   final _limitFocusNode = FocusNode();
+  final _guardianAddressController = TextEditingController();
 
   VaultOpeningNotifier get _vaultOpening =>
       ref.read(vaultOpeningProvider.notifier);
@@ -35,6 +37,7 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
   void dispose() {
     _limitController.dispose();
     _limitFocusNode.dispose();
+    _guardianAddressController.dispose();
     super.dispose();
   }
 
@@ -49,15 +52,14 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
   Widget _buildLimitForm(VaultLimitChoosing choosing) => TransactionStep(
     title: 'Open a vault',
     actions: [
-      if (choosing.errorMessage != null) ...[
-        TransactionErrorMessage(choosing.errorMessage),
+      TransactionErrorMessage(choosing.errorMessage),
+      if (choosing.isShortOfFunds)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
           child: CopyableAddress(
             address: ref.read(readyWalletProvider).address,
           ),
         ),
-      ],
       PrimaryButton(
         label: choosing.isEstimating ? 'Estimating fee…' : 'Review',
         onPressed: choosing.isEstimating ? null : _reviewVault,
@@ -66,14 +68,25 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
     children: [
       _LimitCard(controller: _limitController, focusNode: _limitFocusNode),
       const SizedBox(height: 8),
+      AddressField(
+        label: "Guardian's address",
+        controller: _guardianAddressController,
+        note:
+            'Someone you trust who has nowt. They approve payments over your '
+            'limit.',
+      ),
+      const SizedBox(height: 8),
       const _VaultFacts(),
     ],
   );
 
   Future<void> _reviewVault() {
     // The keyboard would cover an error.
-    _limitFocusNode.unfocus();
-    return _vaultOpening.reviewVault(_limitController.text);
+    FocusManager.instance.primaryFocus?.unfocus();
+    return _vaultOpening.reviewVault(
+      _limitController.text,
+      guardianAddress: _guardianAddressController.text,
+    );
   }
 
   // Everything the signature commits to that the user can judge, shown
@@ -93,8 +106,8 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
             foregroundColor: Colors.black,
             minimumSize: const Size.fromHeight(48),
           ),
-          onPressed: isOpening ? null : _vaultOpening.chooseAnotherLimit,
-          child: const Text('Change limit'),
+          onPressed: isOpening ? null : _vaultOpening.changeRules,
+          child: const Text('Edit'),
         ),
       ],
       children: [
@@ -104,9 +117,9 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
           lineGroups: [
             [
               ReceiptLine(label: 'From', value: vault.ownerAddress),
-              const ReceiptLine(
+              ReceiptLine(
                 label: 'Guardian, who approves larger withdrawals',
-                value: Env.vaultGuardianAddress,
+                value: vault.guardianAddress,
               ),
             ],
             [
@@ -300,12 +313,12 @@ class _VaultFacts extends StatelessWidget {
         _VaultFact(
           icon: Icons.speed,
           title: 'Limited by gno.land itself',
-          detail: 'No more than the limit can leave without the guardian.',
+          detail: 'No more than the limit can leave without your guardian.',
         ),
         _VaultFact(
           icon: Icons.lock_outline,
           title: 'Choose carefully',
-          detail: 'The app cannot change the limit later.',
+          detail: 'The app cannot change the limit or the guardian later.',
         ),
       ],
     ),

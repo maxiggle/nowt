@@ -6,10 +6,17 @@ sealed class VaultOpeningState {
 }
 
 class VaultLimitChoosing extends VaultOpeningState {
-  const VaultLimitChoosing({this.isEstimating = false, this.errorMessage});
+  const VaultLimitChoosing({
+    this.isEstimating = false,
+    this.errorMessage,
+    this.isShortOfFunds = false,
+  });
 
   final bool isEstimating;
   final String? errorMessage;
+
+  /// Whether the wallet needs more GNOT before it can open the vault.
+  final bool isShortOfFunds;
 }
 
 class VaultReviewing extends VaultOpeningState {
@@ -33,6 +40,7 @@ class VaultOpened extends VaultOpeningState {
 class PendingVault {
   const PendingVault({
     required this.ownerAddress,
+    required this.guardianAddress,
     required this.dailyLimitInUgnot,
     required this.storageDepositInUgnot,
     required this.fee,
@@ -40,6 +48,9 @@ class PendingVault {
   });
 
   final String ownerAddress;
+
+  /// Who approves what the daily limit does not allow.
+  final String guardianAddress;
   final int dailyLimitInUgnot;
 
   /// What the chain locks from the wallet for the data the vault keeps.

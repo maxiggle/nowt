@@ -19,7 +19,4 @@ abstract final class Env {
 
   @EnviedField()
   static const String vaultRealmAddress = _Env.vaultRealmAddress;
-
-  @EnviedField()
-  static const String vaultGuardianAddress = _Env.vaultGuardianAddress;
 }
