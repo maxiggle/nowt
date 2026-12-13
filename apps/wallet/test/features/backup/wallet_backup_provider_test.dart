@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gnowt_store/gnowt_store.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
@@ -16,14 +16,14 @@ import '../../fixtures/test_account.dart';
 const _password = 'TEST ONLY password';
 
 void main() {
-  late FakeGnowtStore seedStore;
+  late FakeNowtStore seedStore;
   late FakeBackupRecordStorage recordStorage;
   late FakeBackupFilePicker filePicker;
   late ProviderContainer container;
   late ProviderSubscription<WalletBackupState> screen;
 
   setUp(() async {
-    seedStore = FakeGnowtStore()..storedSeed = deriveTestSeed();
+    seedStore = FakeNowtStore()..storedSeed = deriveTestSeed();
     recordStorage = FakeBackupRecordStorage();
     filePicker = FakeBackupFilePicker();
     container = ProviderContainer.test(

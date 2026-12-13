@@ -3,7 +3,7 @@
 The nowt Flutter app for iOS and Android: a gno.land wallet whose key is
 protected by the phone's secure hardware.
 
-It joins the two packages: `gnowt_store` unwraps the seed after a biometric
+It joins the two packages: `nowt_store` unwraps the seed after a biometric
 approval, and `kosmos_dart` builds, signs and broadcasts the transaction. Before
 the biometric prompt of every signature, for a send or for opening the vault,
 the app shows a readable preview of the transaction (realm, function,
@@ -34,7 +34,7 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
 
 1. Set up a wallet. A short launch animation opens three pages about the app,
    with one button: **Create wallet** makes a random seed, stores it with
-   `gnowt_store` and opens the home screen. It needs no network, no GNOT and
+   `nowt_store` and opens the home screen. It needs no network, no GNOT and
    shows no recovery phrase. **I already have a wallet** brings one back
    instead, in one of two ways. A 12 to 24-word recovery phrase: the app
    rejects a misspelled word or a failed BIP-39 checksum and derives the

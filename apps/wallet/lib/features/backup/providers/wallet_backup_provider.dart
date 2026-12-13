@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gnowt_store/gnowt_store.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/services/wallet_backup_encryption.dart';

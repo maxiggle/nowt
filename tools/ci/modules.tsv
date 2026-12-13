@@ -1,6 +1,6 @@
 # Module registry for CI. A module adds its row in its scaffold commit.
 # Columns (tab-separated): module path, test command run inside that path.
 packages/kosmos_dart	dart test && integration/test_against_gnodev.sh
-packages/gnowt_store	flutter test
+packages/nowt_store	flutter test
 contracts/vault	if ls *.gno >/dev/null 2>&1; then gno test . && integration/deploy_and_call.sh; else echo "no gno files yet"; fi
 apps/wallet	flutter test

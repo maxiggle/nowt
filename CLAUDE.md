@@ -31,7 +31,7 @@ Goals:
   transactions, with no Go runtime. Published to pub.dev with usage examples, so
   other Dart and Flutter developers can build on it.
 - Key protected by secure hardware, biometric approval per signature, packaged as
-  the reusable `gnowt_store` plugin.
+  the reusable `nowt_store` plugin.
 - Vault realm on onyx-1 with a daily spend limit and a guardian approving larger
   withdrawals, written as a pattern other projects can reuse.
 - Reference wallet (`apps/wallet`) built only on the public package APIs.
@@ -55,7 +55,7 @@ Internal submit **Dec 15**, hackathon deadline Dec 18, 2026.
 ```
 apps/wallet/                  Flutter app (iOS + Android)          scope: wallet-app
 packages/kosmos_dart/         Pure Dart Gno SDK                    scope: kosmos-dart
-packages/gnowt_store/         Flutter plugin (GNS), hardware-wrapped seeds scope: gnowt-store
+packages/nowt_store/          Flutter plugin, hardware-wrapped seeds scope: nowt-store
 contracts/vault/              Gno realm on onyx-1                  scope: vault-realm
 tools/format/                 format.sh, format_check.sh           scope: tools
 tools/git-hooks/              pre-commit, commit-msg               scope: tools
@@ -65,7 +65,7 @@ pubspec.yaml                  Dart workspace root (Melos)          scope: repo
 
 Structure rules:
 - `kosmos_dart` never imports Flutter.
-- `gnowt_store` (GNS) knows nothing about gno.land: it encrypts, decrypts and wipes
+- `nowt_store` knows nothing about gno.land: it encrypts, decrypts and wipes
   secrets only.
 - The app joins them. Signing reaches the SDK through a `TransactionSigner` interface;
   the SDK never touches key storage.
@@ -89,7 +89,7 @@ module's tests.
 <footers: BREAKING CHANGE:, Refs:, Co-authored-by:>
 ```
 
-- Scope is required: `kosmos-dart`, `gnowt-store`, `vault-realm`, `wallet-app`, `tools`,
+- Scope is required: `kosmos-dart`, `nowt-store`, `vault-realm`, `wallet-app`, `tools`,
   `repo`, `ci` (`release` only for the release commit).
 - Types: `feat` (minor), `fix`/`perf` (patch), `refactor`, `test`, `docs`, `build`,
   `ci`, `chore`, `style`, `revert`. Breaking: `!` after scope + `BREAKING CHANGE:` footer.
@@ -144,7 +144,7 @@ Every name says what it is or does without reading its body.
 - Dart: `very_good_analysis` (fall back to `lints` recommended if too strict), zero
   warnings.
 - Functions do one thing; past ~40 lines, extract the second thing.
-- Public APIs in `kosmos_dart` and `gnowt_store` have doc comments with one usage
+- Public APIs in `kosmos_dart` and `nowt_store` have doc comments with one usage
   example each.
 - Errors are typed, never bare strings: `AccountNotFoundException`,
   `BiometricCancelledException`, `SequenceMismatchError`.
@@ -156,7 +156,7 @@ Every name says what it is or does without reading its body.
 - Start at `0.0.0` in the scaffold commit, `0.1.0` on first `feat`. Before `1.0.0`, a
   breaking change bumps minor. No `1.0.0` during the hackathon.
 - Only commits scoped to a module bump that module.
-- Tags: `kosmos_dart-v0.1.0`, `gnowt_store-v0.1.0`, `vault-realm-v0.1.0`,
+- Tags: `kosmos_dart-v0.1.0`, `nowt_store-v0.1.0`, `vault-realm-v0.1.0`,
   `wallet-v0.1.0`. Wallet version is `0.1.0+1` (build number after `+`).
 - Realm: deployed code is immutable, so breaking changes ship as a new package path
   (`gno.land/r/<namespace>/vault/v2`); version also in `contracts/vault/VERSION`.
@@ -168,7 +168,7 @@ Every name says what it is or does without reading its body.
 | Module | Unit | Integration | Tooling |
 |---|---|---|---|
 | kosmos_dart | address derivation, amino JSON, signing | read + broadcast on local `gnodev` | `dart test` |
-| gnowt_store | Dart API with fake platform | encrypt/decrypt/wipe on device or simulator | `flutter test`, XCTest, JUnit |
+| nowt_store | Dart API with fake platform | encrypt/decrypt/wipe on device or simulator | `flutter test`, XCTest, JUnit |
 | vault realm | limits, guardian approval, `Render()` | deploy + call on `gnodev` | `gno test` |
 | wallet app | view models | one end-to-end flow on device | `flutter test`, `integration_test` |
 
@@ -198,6 +198,6 @@ the time it takes to sign.
 5. Test mnemonics are the only secrets allowed in the repo: in test files, marked
    `TEST ONLY`, never holding real funds.
 6. Keys, `.env` files and keystores are gitignored; gitleaks runs in CI.
-7. Security-sensitive changes (gnowt_store native code, signing in `kosmos_dart`) get a
+7. Security-sensitive changes (nowt_store native code, signing in `kosmos_dart`) get a
    second read before merging — point them out to the user explicitly.
 8. The README states the threat model: hardware-protected, not hardware-signed.

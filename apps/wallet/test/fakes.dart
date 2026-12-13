@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
 import 'package:wallet/features/gnot_price/models/gnot_price.dart';
@@ -14,7 +14,7 @@ import 'package:wallet/services/backup_file_picker.dart';
 import 'package:wallet/services/backup_record_storage.dart';
 import 'package:wallet/services/public_key_storage.dart';
 
-class FakeGnowtStore implements GnowtStore {
+class FakeNowtStore implements NowtStore {
   Uint8List? storedSeed;
   Exception? nextPromptFailure;
   Exception? nextWipeFailure;

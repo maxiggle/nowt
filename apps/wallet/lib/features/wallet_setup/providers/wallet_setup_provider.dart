@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/services/backup_record_storage.dart';
@@ -37,7 +37,7 @@ class ReadyWalletNotifier extends Notifier<WalletReady> {
 
 /// Finds, creates, imports, restores and removes this phone's wallet.
 class WalletSetupNotifier extends Notifier<WalletSetupState> {
-  late GnowtStore _seedStore;
+  late NowtStore _seedStore;
   late PublicKeyStorage _publicKeyStorage;
   late BackupRecordStorage _backupRecordStorage;
 

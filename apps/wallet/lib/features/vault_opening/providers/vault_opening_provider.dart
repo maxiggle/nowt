@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/core/network/onyx_network.dart';
@@ -23,7 +23,7 @@ vaultOpeningProvider =
 /// approve with biometrics.
 class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
   late WalletReady _wallet;
-  late GnowtStore _seedStore;
+  late NowtStore _seedStore;
   late GnoRpcClient _rpcClient;
 
   // Read here, not while opening: opening goes on after its screen closes,
