@@ -54,8 +54,9 @@ void main() {
       List<
         ({int height, List<Map<String, String>> events, String? vaultCaller})
       >
-      transactions,
-    ) => TransferHistoryClient(
+      transactions, {
+      String? approvedVaultOwner,
+    }) => TransferHistoryClient(
       Uri.parse('http://fake-indexer'),
       httpClient: MockClient((request) async {
         final query = (jsonDecode(request.body) as Map)['query'] as String;
@@ -74,6 +75,10 @@ void main() {
                                 if (vaultCaller != null) ...{
                                   'caller': vaultCaller,
                                   'pkg_path': Env.vaultPackagePath,
+                                  'func': approvedVaultOwner == null
+                                      ? 'Withdraw'
+                                      : 'ApproveWithdrawal',
+                                  'args': [?approvedVaultOwner, '1'],
                                 },
                               },
                             },
@@ -187,6 +192,38 @@ void main() {
       expect(payment.isReceived, isFalse);
       expect(payment.counterpartyAddress, friend);
       expect(payment.counterpartyAccount, isNull);
+    });
+
+    test("a payment a guardian approved is the owner's", () async {
+      final approvalByGuardian = [
+        (
+          height: 1,
+          events: [transferEvent(Env.vaultRealmAddress, 'g1shop', '10ugnot')],
+          vaultCaller: friend,
+        ),
+      ];
+      final ownersHistory = await fetchHistoryFrom(
+        approvalByGuardian,
+        approvedVaultOwner: wallet,
+      );
+
+      expect(ownersHistory.walletTransfers, isEmpty);
+      final payment = ownersHistory.vaultTransfers.single;
+      expect(payment.isReceived, isFalse);
+      expect(payment.counterpartyAddress, 'g1shop');
+    });
+
+    test("approving does not list the payment as the guardian's", () async {
+      final guardiansHistory = await fetchHistoryFrom([
+        (
+          height: 1,
+          events: [transferEvent(Env.vaultRealmAddress, 'g1shop', '10ugnot')],
+          vaultCaller: wallet,
+        ),
+      ], approvedVaultOwner: friend);
+
+      expect(guardiansHistory.walletTransfers, isEmpty);
+      expect(guardiansHistory.vaultTransfers, isEmpty);
     });
 
     test("names the owner of another person's vault that paid", () async {

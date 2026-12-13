@@ -182,8 +182,9 @@ Known limits:
   replace a guardian who lost their key. The daily limit still lets the owner move everything out over time.
 - The app cannot approve or cancel a request yet.
 - Activity covers the last 100 transactions that moved GNOT to or from the
-  wallet or that it made in the vault realm, whichever app sent them. Transactions that move none, such as
-  opening the vault, are not listed.
+  wallet or that used its vault, whichever app sent them, including payments
+  a guardian approved. Transactions that move none, such as opening the
+  vault, are not listed.
 - A created wallet's recovery phrase is never shown or kept, only the seed
   derived from it. Without a backup, losing the phone or changing its enrolled
   biometrics loses the wallet, and so does deleting the app on Android. The
