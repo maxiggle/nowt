@@ -5,10 +5,11 @@ import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 
 const _maximumTransactionCount = 100;
+const _approvalFunctionName = 'ApproveWithdrawal';
 
 // The bank records every coin movement as a transfer event. One out of a
 // vault names only the realm and who was paid, so vault payments are found
-// by who called the realm.
+// by who called the realm, or whose vault a guardian's approval names.
 // Without the message type the indexer also returns every transaction whose
 // messages it cannot read.
 const _transfersQuery =
@@ -24,13 +25,18 @@ query Transfers(\$address: String!) {
           caller: {eq: \$address}
           pkg_path: {eq: "${Env.vaultPackagePath}"}
         }}}}
+        {messages: {typeUrl: {eq: "exec"}, value: {MsgCall: {
+          pkg_path: {eq: "${Env.vaultPackagePath}"}
+          func: {eq: "$_approvalFunctionName"}
+          args_at: {index: {eq: 0}, value: {eq: \$address}}
+        }}}}
       ]
     }
     order: {heightAndIndex: DESC}
     limit: $_maximumTransactionCount
   ) {
     block_height
-    messages { value { ... on MsgCall { caller pkg_path } } }
+    messages { value { ... on MsgCall { caller pkg_path func args } } }
     response { events { ... on TransferEvent { from to coins } } }
   }
 }''';
@@ -130,12 +136,12 @@ typedef _Movement = ({
 });
 
 // A transfer event shows every vault as the realm's one address, so the
-// vault's owner is read from who called the realm.
+// vault's owner is read from the call.
 List<_Movement> _readMovements(
   Map<String, Object?> transaction,
   String address,
 ) {
-  final vaultOwner = _readVaultCaller(transaction);
+  final vaultOwner = _readVaultOwner(transaction);
   return [
     for (final event in _joinVaultSends(
       _readTransferEvents(transaction),
@@ -183,15 +189,18 @@ _Movement _describeVaultMovement(_TransferEvent event, String address) {
   );
 }
 
-/// Who called the vault realm in [transaction], or null if nobody did.
-String? _readVaultCaller(Map<String, Object?> transaction) {
+/// Whose vault [transaction] used, or null if it called no vault.
+String? _readVaultOwner(Map<String, Object?> transaction) {
   for (final message
       in (transaction['messages']! as List<Object?>)
           .cast<Map<String, Object?>>()) {
     // Other kinds of messages come back empty.
     final call = message['value']! as Map<String, Object?>;
     if (call['pkg_path'] == Env.vaultPackagePath) {
-      return call['caller']! as String;
+      // A guardian approves a payment from someone else's vault.
+      return call['func'] == _approvalFunctionName
+          ? (call['args']! as List<Object?>).first! as String
+          : call['caller']! as String;
     }
   }
   return null;
