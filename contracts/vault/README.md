@@ -96,7 +96,7 @@ each send is one transaction of `Deposit` (with `-send` of the amount)
 followed by `Withdraw(recipient, amount)`. A `Withdraw` over the limit
 fails the transaction, and the chain reverts the `Deposit` with it.
 
-The gnowt wallet instead keeps the vault as a second account: `Deposit`
+The nowt wallet instead keeps the vault as a second account: `Deposit`
 fills it from the wallet, and `Withdraw` pays from it.
 
 ## Costs on onyx-1

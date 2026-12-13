@@ -1,4 +1,4 @@
-name: gnowt_workspace
+name: nowt_workspace
 publish_to: none
 
 environment:
@@ -16,7 +16,7 @@ dev_dependencies:
 
 melos:
   # Lets melos version link each changelog entry to its commit.
-  repository: https://github.com/maxiggle/gnowt
+  repository: https://github.com/maxiggle/nowt
 
   command:
     version:

@@ -3,8 +3,8 @@ description: >-
   Pure Dart SDK for gno.land: RPC reads, keys, amino encoding, and
   transaction signing and broadcasting, with no Go runtime.
 version: 0.1.2
-repository: https://github.com/maxiggle/gnowt/tree/main/packages/kosmos_dart
-issue_tracker: https://github.com/maxiggle/gnowt/issues
+repository: https://github.com/maxiggle/nowt/tree/main/packages/kosmos_dart
+issue_tracker: https://github.com/maxiggle/nowt/issues
 topics:
   - gno
   - blockchain
