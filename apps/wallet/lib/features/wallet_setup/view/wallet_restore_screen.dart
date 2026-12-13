@@ -59,7 +59,7 @@ class _WalletRestoreScreenState extends ConsumerState<WalletRestoreScreen> {
     final backupFile = _backupFile;
     return [
       Text(
-        'Choose the gnowt backup file you saved, for example in '
+        'Choose the nowt backup file you saved, for example in '
         '$cloudStorageName.',
       ),
       const SizedBox(height: 16),

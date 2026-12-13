@@ -1,6 +1,6 @@
 # wallet
 
-The gnowt Flutter app for iOS and Android: a gno.land wallet whose key is
+The nowt Flutter app for iOS and Android: a gno.land wallet whose key is
 protected by the phone's secure hardware.
 
 It joins the two packages: `gnowt_store` unwraps the seed after a biometric
@@ -9,7 +9,7 @@ the biometric prompt of every signature, for a send or for opening the vault,
 the app shows a readable preview of the transaction (realm, function,
 arguments, amount, fee, storage deposit). No blind signing.
 
-Identifiers: `app.gnowt.xyz` (iOS bundle ID and Android application ID).
+Identifiers: `app.nowt.xyz` (iOS bundle ID and Android application ID).
 
 ## Usage
 
@@ -148,7 +148,7 @@ Known limits:
   biometrics. Whoever has the file and guesses the password has the wallet.
   Deleting or replacing the file does not change that for copies already made.
 - A forgotten backup password cannot be reset.
-- A backup holds the seed, not a recovery phrase, so only gnowt can open it.
+- A backup holds the seed, not a recovery phrase, so only nowt can open it.
 - The app knows that the user saved a file, not that the file is still there.
 - The GNOT price is the one on the open market, so it says nothing about the
   onyx-1 GNOT in the wallet, which has no value. Onbloc does not document the

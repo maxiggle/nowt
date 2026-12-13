@@ -80,7 +80,7 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
       child: const Text('Import'),
     ),
     const SizedBox(height: 32),
-    const Text('Or use the backup file you saved from gnowt.'),
+    const Text('Or use the backup file you saved from nowt.'),
     const SizedBox(height: 12),
     OutlinedButton(
       onPressed: () => Navigator.of(context).push(

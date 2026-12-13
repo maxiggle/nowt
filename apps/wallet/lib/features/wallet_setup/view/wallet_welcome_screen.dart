@@ -12,7 +12,7 @@ import 'package:wallet/features/wallet_setup/widgets/launch_intro.dart';
 import 'package:wallet/features/wallet_setup/widgets/onboarding_pages.dart';
 import 'package:wallet/shared/widgets/gnowt_mark.dart';
 
-/// Introduces gnowt and creates a wallet in one tap, or unlocks the wallet
+/// Introduces nowt and creates a wallet in one tap, or unlocks the wallet
 /// already on this phone.
 class WalletWelcomeScreen extends ConsumerStatefulWidget {
   const WalletWelcomeScreen({super.key});

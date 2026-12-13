@@ -12,7 +12,7 @@ typedef _OnboardingPage = ({
   String details,
 });
 
-/// What gnowt does, one swipe at a time, with a bar for how far the user is.
+/// What nowt does, one swipe at a time, with a bar for how far the user is.
 class OnboardingPages extends StatefulWidget {
   const OnboardingPages({super.key});
 

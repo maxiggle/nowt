@@ -79,7 +79,7 @@ class _CameraErrorMessage extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: _ScannerText(
       isPermissionDenied
-          ? 'gnowt may not use the camera. Allow it in Settings, or paste '
+          ? 'nowt may not use the camera. Allow it in Settings, or paste '
                 'the address on the send screen.'
           : 'The camera is not available. Paste the address on the send '
                 'screen.',

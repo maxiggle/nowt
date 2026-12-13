@@ -152,7 +152,7 @@ String _describeOpeningFailure(Exception exception) => switch (exception) {
     'Your wallet has no GNOT on onyx-1 yet, and opening a vault needs about '
         '0.35. Add some from the onyx-1 faucet, then try again.',
   _GuardianWalletException() =>
-    "This wallet is gnowt's vault guardian, so it cannot have a vault of its "
+    "This wallet is nowt's vault guardian, so it cannot have a vault of its "
         'own.',
   BiometricCancelledException() =>
     'Not opened: the biometric approval was cancelled.',
