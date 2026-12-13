@@ -137,6 +137,53 @@ MsgCall buildOpenVaultCall({
   arguments: [guardianAddress, '$dailyLimitInUgnot'],
 );
 
+/// Builds the `MsgCall` that moves [amountInUgnot] from [ownerAddress]'s
+/// wallet into its vault in the realm at [packagePath].
+///
+/// ```dart
+/// final deposit = buildVaultDepositCall(
+///   packagePath: vaultPackagePath,
+///   ownerAddress: address,
+///   amountInUgnot: 5000000,
+/// );
+/// ```
+MsgCall buildVaultDepositCall({
+  required String packagePath,
+  required String ownerAddress,
+  required int amountInUgnot,
+}) => MsgCall(
+  callerAddress: ownerAddress,
+  packagePath: packagePath,
+  functionName: 'Deposit',
+  sendInUgnot: amountInUgnot,
+);
+
+/// Builds the `MsgCall` that pays [amountInUgnot] to [recipientAddress] from
+/// [ownerAddress]'s vault in the realm at [packagePath].
+///
+/// The realm refuses an amount above the vault's balance or above what its
+/// daily limit has left.
+///
+/// ```dart
+/// final withdraw = buildVaultWithdrawCall(
+///   packagePath: vaultPackagePath,
+///   ownerAddress: address,
+///   recipientAddress: 'g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj',
+///   amountInUgnot: 1500000,
+/// );
+/// ```
+MsgCall buildVaultWithdrawCall({
+  required String packagePath,
+  required String ownerAddress,
+  required String recipientAddress,
+  required int amountInUgnot,
+}) => MsgCall(
+  callerAddress: ownerAddress,
+  packagePath: packagePath,
+  functionName: 'Withdraw',
+  arguments: [recipientAddress, '$amountInUgnot'],
+);
+
 /// Builds the two `MsgCall`s that send [amountInUgnot] from
 /// [ownerAddress]'s wallet to [recipientAddress] through its vault in the
 /// realm at [packagePath]: `Deposit` of the amount, then `Withdraw` of it.
@@ -163,17 +210,16 @@ List<MsgCall> buildVaultSendCalls({
   required String recipientAddress,
   required int amountInUgnot,
 }) => [
-  MsgCall(
-    callerAddress: ownerAddress,
+  buildVaultDepositCall(
     packagePath: packagePath,
-    functionName: 'Deposit',
-    sendInUgnot: amountInUgnot,
+    ownerAddress: ownerAddress,
+    amountInUgnot: amountInUgnot,
   ),
-  MsgCall(
-    callerAddress: ownerAddress,
+  buildVaultWithdrawCall(
     packagePath: packagePath,
-    functionName: 'Withdraw',
-    arguments: [recipientAddress, '$amountInUgnot'],
+    ownerAddress: ownerAddress,
+    recipientAddress: recipientAddress,
+    amountInUgnot: amountInUgnot,
   ),
 ];
 
