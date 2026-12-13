@@ -98,6 +98,35 @@ void main() {
     expect(openVault.sendInUgnot, 0);
   });
 
+  test('buildVaultDepositCall sends the amount to the realm', () {
+    final deposit = buildVaultDepositCall(
+      packagePath: vaultPackagePath,
+      ownerAddress: ownerAddress,
+      amountInUgnot: 1500000,
+    );
+
+    expect(deposit.callerAddress, ownerAddress);
+    expect(deposit.packagePath, vaultPackagePath);
+    expect(deposit.functionName, 'Deposit');
+    expect(deposit.arguments, isEmpty);
+    expect(deposit.sendInUgnot, 1500000);
+  });
+
+  test('buildVaultWithdrawCall names the recipient and sends nothing', () {
+    final withdraw = buildVaultWithdrawCall(
+      packagePath: vaultPackagePath,
+      ownerAddress: ownerAddress,
+      recipientAddress: recipientAddress,
+      amountInUgnot: 1500000,
+    );
+
+    expect(withdraw.callerAddress, ownerAddress);
+    expect(withdraw.packagePath, vaultPackagePath);
+    expect(withdraw.functionName, 'Withdraw');
+    expect(withdraw.arguments, [recipientAddress, '1500000']);
+    expect(withdraw.sendInUgnot, 0);
+  });
+
   test('buildVaultSendCalls deposits the amount, then withdraws it', () {
     final [deposit, withdraw] = buildVaultSendCalls(
       packagePath: vaultPackagePath,

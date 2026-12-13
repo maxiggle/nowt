@@ -189,8 +189,21 @@ if (vault == null) {
     ),
   ];
 } else if (amountInUgnot <= vault.remainingDailyLimitInUgnot) {
-  // Deposit from the wallet, then Withdraw to the recipient, in one
-  // transaction: a Withdraw over the limit fails the whole transaction.
+  // Fill the vault from the wallet, and pay from what it holds.
+  final deposit = buildVaultDepositCall(
+    packagePath: vaultPackagePath,
+    ownerAddress: address,
+    amountInUgnot: amountInUgnot,
+  );
+  final withdraw = buildVaultWithdrawCall(
+    packagePath: vaultPackagePath,
+    ownerAddress: address,
+    recipientAddress: recipientAddress,
+    amountInUgnot: amountInUgnot,
+  );
+  // Or hold the wallet's own sends to the limit: Deposit from the wallet,
+  // then Withdraw to the recipient, in one transaction. A Withdraw over the
+  // limit fails the whole transaction.
   final send = buildVaultSendCalls(
     packagePath: vaultPackagePath,
     ownerAddress: address,
