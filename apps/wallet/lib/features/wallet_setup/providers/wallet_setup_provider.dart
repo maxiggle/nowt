@@ -13,7 +13,7 @@ import 'package:wallet/services/wallet_backup_encryption.dart';
 import 'package:wallet/shared/utilities/biometric_messages.dart';
 
 const invalidBackupFileMessage =
-    'This is not a gnowt backup. Choose the file you saved.';
+    'This is not a nowt backup. Choose the file you saved.';
 
 final walletSetupProvider =
     NotifierProvider<WalletSetupNotifier, WalletSetupState>(

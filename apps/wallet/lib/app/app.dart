@@ -13,7 +13,7 @@ class GnowtWalletApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
-    title: 'gnowt',
+    title: 'nowt',
     theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.teal)),
     home: switch (ref.watch(walletSetupProvider)) {
       WalletLoading() => const Scaffold(

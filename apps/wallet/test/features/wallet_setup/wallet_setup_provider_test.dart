@@ -188,7 +188,7 @@ void main() {
     test('keeps no wallet when the file is not a backup', () async {
       await walletSetup.restoreWallet(Uint8List(3), 'TEST ONLY pässword');
 
-      expect(readRestoreError(), contains('not a gnowt backup'));
+      expect(readRestoreError(), contains('not a nowt backup'));
       expect(seedStore.promptReasons, isEmpty);
     });
 

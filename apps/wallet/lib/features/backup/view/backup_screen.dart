@@ -75,7 +75,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     ),
     const SizedBox(height: 16),
     Text(
-      'Nobody can reset this password, not even gnowt. Anyone with the file '
+      'Nobody can reset this password, not even nowt. Anyone with the file '
       'and the password can spend your GNOT.',
       style: AppTextStyles.smRegular(context, color: HomeColors.charcoal),
     ),
@@ -103,7 +103,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     const SizedBox(height: 12),
     Text(
       'Keep the password somewhere safe, away from the file. To get your '
-      'wallet back, choose "I already have a wallet" when you set up gnowt.',
+      'wallet back, choose "I already have a wallet" when you set up nowt.',
       textAlign: TextAlign.center,
       style: AppTextStyles.baseRegular(context),
     ),

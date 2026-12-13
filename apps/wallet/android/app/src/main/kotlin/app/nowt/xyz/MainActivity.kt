@@ -1,4 +1,4 @@
-package app.gnowt.xyz
+package app.nowt.xyz
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

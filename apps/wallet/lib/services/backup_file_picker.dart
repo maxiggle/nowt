@@ -13,7 +13,7 @@ class BackupFilePicker {
   /// Returns whether the user saved [backupFile], as opposed to cancelling.
   Future<bool> saveBackup(Uint8List backupFile, {required DateTime now}) async {
     final savedFileUri = await FilePicker.saveFile(
-      fileName: 'gnowt-backup-${now.toIso8601String().substring(0, 10)}.json',
+      fileName: 'nowt-backup-${now.toIso8601String().substring(0, 10)}.json',
       bytes: backupFile,
       mimeType: 'application/json',
     );
