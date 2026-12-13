@@ -9,6 +9,8 @@ const _maximumTransactionCount = 100;
 // The bank records every coin movement as a transfer event. One out of a
 // vault names only the realm and who was paid, so vault payments are found
 // by who called the realm.
+// Without the message type the indexer also returns every transaction whose
+// messages it cannot read.
 const _transfersQuery =
     '''
 query Transfers(\$address: String!) {
@@ -18,7 +20,7 @@ query Transfers(\$address: String!) {
       _or: [
         {response: {events: {TransferEvent: {from: {eq: \$address}}}}}
         {response: {events: {TransferEvent: {to: {eq: \$address}}}}}
-        {messages: {value: {MsgCall: {
+        {messages: {typeUrl: {eq: "exec"}, value: {MsgCall: {
           caller: {eq: \$address}
           pkg_path: {eq: "${Env.vaultPackagePath}"}
         }}}}
