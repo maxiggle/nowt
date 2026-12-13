@@ -8,6 +8,8 @@ export default {
       2,
       'always',
       [
+        'kosmos-dart',
+        // Former name, still in commits made before the rename.
         'gno-dart',
         'gnowt-store',
         'vault-realm',

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';

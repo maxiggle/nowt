@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 
 /// Whether this phone holds a wallet, and how far setting one up has come.
 sealed class WalletSetupState {

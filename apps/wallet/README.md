@@ -4,7 +4,7 @@ The nowt Flutter app for iOS and Android: a gno.land wallet whose key is
 protected by the phone's secure hardware.
 
 It joins the two packages: `gnowt_store` unwraps the seed after a biometric
-approval, and `gno_dart` builds, signs and broadcasts the transaction. Before
+approval, and `kosmos_dart` builds, signs and broadcasts the transaction. Before
 the biometric prompt of every signature, for a send or for opening the vault,
 the app shows a readable preview of the transaction (realm, function,
 arguments, amount, fee, storage deposit). No blind signing.
@@ -107,7 +107,7 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
 
 Storage deposits: gno.land locks ugnot from the caller for the realm state
 a call adds. The app measures each call's deposit on the node before
-signing (see `estimateFundedTransaction` in `gno_dart`), shows it, counts
+signing (see `estimateFundedTransaction` in `kosmos_dart`), shows it, counts
 it in the funds check, and signs each call with `max_deposit` set to it, so
 the chain cannot lock more than the preview shows. On onyx-1, opening a
 vault locked 344,500 to 345,000 ugnot. A send that deposited and withdrew

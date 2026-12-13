@@ -3,5 +3,5 @@ include: package:very_good_analysis/analysis_options.yaml
 linter:
   rules:
     # The app has no public API; doc comments are required only for the
-    # public APIs of gno_dart and gnowt_store.
+    # public APIs of kosmos_dart and gnowt_store.
     public_member_api_docs: false

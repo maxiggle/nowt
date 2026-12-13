@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
-import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';

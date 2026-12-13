@@ -7,7 +7,7 @@ environment:
 # Each module joins the workspace in its scaffold commit.
 workspace:
   - apps/wallet
-  - packages/gno_dart
+  - packages/kosmos_dart
   - packages/gnowt_store
   - packages/gnowt_store/example
 

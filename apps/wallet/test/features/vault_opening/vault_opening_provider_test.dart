@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/vault_opening/providers/vault_opening_provider.dart';

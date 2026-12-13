@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';

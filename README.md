@@ -4,7 +4,7 @@ A toolkit for building secure [gno.land](https://gno.land) mobile apps in
 Flutter, and gnowt, the reference wallet built on it, whose key is protected by
 the phone's secure hardware. Built for the Gnome Tavern Hackathon.
 
-- `gno_dart`: a pure Dart gno.land SDK, with no Go runtime.
+- `kosmos_dart`: a pure Dart gno.land SDK, with no Go runtime.
 - `gnowt_store`: a Flutter plugin that keeps a seed wrapped by secure hardware
   behind biometrics.
 - The vault realm: a daily spend limit with guardian approval, on onyx-1.
@@ -33,10 +33,10 @@ Making one needs a biometric approval.
 
 | Module | Path | Language | Depends on | Published to |
 |---|---|---|---|---|
-| `gno_dart` | `packages/gno_dart` | Dart | none | pub.dev |
+| `kosmos_dart` | `packages/kosmos_dart` | Dart | none | pub.dev |
 | `gnowt_store` (GNS) | `packages/gnowt_store` | Dart, Swift, Kotlin | none | pub.dev |
 | vault realm | `contracts/vault` | Gno | gno.land stdlib | onyx-1 |
-| wallet app | `apps/wallet` | Flutter | `gno_dart`, `gnowt_store` | demo build only |
+| wallet app | `apps/wallet` | Flutter | `kosmos_dart`, `gnowt_store` | demo build only |
 
 Dependencies run one way: the app depends on the packages, and no package
 depends on the app.

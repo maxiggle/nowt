@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';

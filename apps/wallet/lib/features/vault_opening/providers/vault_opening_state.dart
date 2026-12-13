@@ -1,4 +1,4 @@
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 
 /// Where opening the vault is: choosing its limit, reviewing it, or open.
 sealed class VaultOpeningState {
