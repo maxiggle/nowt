@@ -1,7 +1,7 @@
-# gnowt
+# nowt
 
 A toolkit for building secure [gno.land](https://gno.land) mobile apps in
-Flutter, and gnowt, the reference wallet built on it, whose key is protected by
+Flutter, and nowt, the reference wallet built on it, whose key is protected by
 the phone's secure hardware. Built for the Gnome Tavern Hackathon.
 
 - `kosmos_dart`: a pure Dart gno.land SDK, with no Go runtime.

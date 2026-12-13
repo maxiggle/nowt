@@ -1,6 +1,6 @@
-# gnowt
+# nowt
 
-A toolkit for building secure gno.land mobile apps in Flutter, and gnowt, the
+A toolkit for building secure gno.land mobile apps in Flutter, and nowt, the
 reference wallet built on it. The wallet's secp256k1 key is protected by the phone's
 secure hardware (Secure Enclave on iOS, StrongBox/TEE on Android), unlocked by
 biometrics for every signature. Built for the Gnome Tavern Hackathon.
