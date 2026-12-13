@@ -18,8 +18,8 @@ void main() {
     container = ProviderContainer.test(
       overrides: [
         rpcClientProvider.overrideWithValue(rpcClient),
-        readyWalletProvider.overrideWithValue(
-          WalletReady(deriveTestPublicKey()),
+        readyWalletProvider.overrideWithBuild(
+          (_, _) => WalletReady(deriveTestPublicKey()),
         ),
       ],
     );

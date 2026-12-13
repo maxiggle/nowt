@@ -14,4 +14,7 @@ class BackupRecordStorage {
 
   Future<void> saveBackedUpAddress(String address) =>
       _preferences.setString(_backedUpAddressPreference, address);
+
+  Future<void> deleteBackedUpAddress() =>
+      _preferences.remove(_backedUpAddressPreference);
 }

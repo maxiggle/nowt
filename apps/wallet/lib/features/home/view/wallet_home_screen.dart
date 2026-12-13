@@ -14,6 +14,7 @@ import 'package:wallet/features/home/widgets/home_action_row.dart';
 import 'package:wallet/features/home/widgets/home_header.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/home/widgets/send_again_grid.dart';
+import 'package:wallet/features/more/view/more_screen.dart';
 import 'package:wallet/features/notifications/view/notifications_screen.dart';
 import 'package:wallet/features/receive/view/receive_screen.dart';
 import 'package:wallet/features/send/providers/send_state.dart';
@@ -102,6 +103,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                       onAccountSelected: (account) =>
                           setState(() => _selectedAccount = account),
                       onOpenNotifications: _openNotifications,
+                      onOpenMore: _openMore,
                     ),
                     _buildActionRow(),
                   ],
@@ -319,6 +321,10 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
     MaterialPageRoute<void>(
       builder: (_) => NotificationsScreen(onRefresh: _refresh),
     ),
+  );
+
+  Future<void> _openMore() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const MoreScreen()),
   );
 
   Future<void> _openTransfers(List<Transfer> transfers) =>
