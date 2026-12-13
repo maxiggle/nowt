@@ -3,5 +3,5 @@ const biometricsMissingMessage =
 
 const seedInvalidatedMessage =
     'Your biometrics changed, so this phone can no longer unlock this '
-    'wallet. If you have its recovery phrase, reinstall the app and import '
-    'it.';
+    'wallet. If you have a backup or its recovery phrase, reinstall the app '
+    'and use it to get the wallet back.';

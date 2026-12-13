@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gno_dart/gno_dart.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 import 'package:wallet/core/theme/home_colors.dart';
+import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
+import 'package:wallet/features/backup/widgets/backup_card.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/features/transfers/providers/transfers_provider.dart';
@@ -18,6 +20,7 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alertMessage = ref.watch(walletAlertProvider);
+    final isBackedUp = ref.watch(isWalletBackedUpProvider).value;
     final history = ref.watch(transferHistoryProvider);
     final transfers = _listNotableTransfers(history.value);
     return Scaffold(
@@ -39,6 +42,7 @@ class NotificationsScreen extends ConsumerWidget {
                 title: 'Needs your attention',
                 details: alertMessage,
               ),
+            if (isBackedUp != null) BackupCard(isBackedUp: isBackedUp),
             if (transfers.isEmpty)
               MessageCard(describeMissingTransfers(history)),
             for (final transfer in transfers)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
+import 'package:wallet/features/wallet_setup/view/wallet_restore_screen.dart';
 
 class WalletImportScreen extends ConsumerStatefulWidget {
   const WalletImportScreen({super.key});
@@ -26,10 +27,12 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
   Widget build(BuildContext context) {
     // The home screen is under this one once the wallet is ready.
     ref.listen(walletSetupProvider, (_, setup) {
-      if (setup is WalletReady) Navigator.of(context).pop();
+      if (setup is WalletReady) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     });
     return Scaffold(
-      appBar: AppBar(title: const Text('Import wallet')),
+      appBar: AppBar(title: const Text('Get your wallet back')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: switch (ref.watch(walletSetupProvider)) {
@@ -75,6 +78,15 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
       onPressed: () =>
           _walletSetup.importWallet(_recoveryPhraseController.text),
       child: const Text('Import'),
+    ),
+    const SizedBox(height: 32),
+    const Text('Or use the backup file you saved from gnowt.'),
+    const SizedBox(height: 12),
+    OutlinedButton(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const WalletRestoreScreen()),
+      ),
+      child: const Text('Restore from a backup'),
     ),
   ];
 }

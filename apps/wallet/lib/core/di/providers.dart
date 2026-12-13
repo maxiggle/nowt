@@ -6,12 +6,22 @@ import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_storage.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
+import 'package:wallet/services/backup_file_picker.dart';
+import 'package:wallet/services/backup_record_storage.dart';
 import 'package:wallet/services/public_key_storage.dart';
 
 final seedStoreProvider = Provider<GnowtStore>((_) => GnowtStore());
 
 final publicKeyStorageProvider = Provider<PublicKeyStorage>(
   (_) => PublicKeyStorage(SharedPreferencesAsync()),
+);
+
+final backupFilePickerProvider = Provider<BackupFilePicker>(
+  (_) => BackupFilePicker(),
+);
+
+final backupRecordStorageProvider = Provider<BackupRecordStorage>(
+  (_) => BackupRecordStorage(SharedPreferencesAsync()),
 );
 
 final rpcClientProvider = Provider<GnoRpcClient>(

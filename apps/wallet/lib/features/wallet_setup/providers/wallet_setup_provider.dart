@@ -7,8 +7,13 @@ import 'package:gno_dart/gno_dart.dart';
 import 'package:gnowt_store/gnowt_store.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
+import 'package:wallet/services/backup_record_storage.dart';
 import 'package:wallet/services/public_key_storage.dart';
+import 'package:wallet/services/wallet_backup_encryption.dart';
 import 'package:wallet/shared/utilities/biometric_messages.dart';
+
+const invalidBackupFileMessage =
+    'This is not a gnowt backup. Choose the file you saved.';
 
 final walletSetupProvider =
     NotifierProvider<WalletSetupNotifier, WalletSetupState>(
@@ -24,15 +29,17 @@ final readyWalletProvider = Provider<WalletReady>(
   },
 );
 
-/// Finds, creates, imports and removes this phone's wallet.
+/// Finds, creates, imports, restores and removes this phone's wallet.
 class WalletSetupNotifier extends Notifier<WalletSetupState> {
   late GnowtStore _seedStore;
   late PublicKeyStorage _publicKeyStorage;
+  late BackupRecordStorage _backupRecordStorage;
 
   @override
   WalletSetupState build() {
     _seedStore = ref.watch(seedStoreProvider);
     _publicKeyStorage = ref.watch(publicKeyStorageProvider);
+    _backupRecordStorage = ref.watch(backupRecordStorageProvider);
     unawaited(_loadWallet());
     return const WalletLoading();
   }
@@ -54,7 +61,10 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
     // A second tap before the button is gone must not replace the wallet.
     if (state is! WalletMissing) return;
     final mnemonicBytes = generateMnemonic();
-    final errorMessage = await _protectWallet(mnemonicBytes);
+    final errorMessage = await _protectWallet(
+      mnemonicBytes,
+      isBackedUp: false,
+    );
     if (errorMessage != null) {
       state = WalletMissing(creationErrorMessage: errorMessage);
     }
@@ -76,9 +86,31 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
       );
       return;
     }
-    final errorMessage = await _protectWallet(mnemonicBytes);
+    final errorMessage = await _protectWallet(mnemonicBytes, isBackedUp: true);
     if (errorMessage != null) {
       state = WalletMissing(importErrorMessage: errorMessage);
+    }
+  }
+
+  /// Opens [backupFile] with [password] and stores its seed behind
+  /// biometrics. The password is a `String` for the same reason as a recovery
+  /// phrase; its bytes and the seed are zeroed here.
+  Future<void> restoreWallet(Uint8List backupFile, String password) async {
+    if (state is! WalletMissing) return;
+    state = const WalletPreparing('Opening your backup');
+    String? errorMessage;
+    try {
+      errorMessage = await _protectSeed(
+        await decryptSeedFromBackup(backupFile, utf8.encode(password)),
+        isBackedUp: true,
+      );
+    } on InvalidBackupFileException {
+      errorMessage = invalidBackupFileMessage;
+    } on WrongBackupPasswordException {
+      errorMessage = 'This password does not open the backup.';
+    }
+    if (errorMessage != null) {
+      state = WalletMissing(restoreErrorMessage: errorMessage);
     }
   }
 
@@ -111,12 +143,23 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
     state = const WalletMissing();
   }
 
-  // Zeroes mnemonicBytes. Returns why the wallet was not kept, or null once
-  // it is ready.
-  Future<String?> _protectWallet(Uint8List mnemonicBytes) async {
-    state = const WalletPreparing('Protecting your wallet with biometrics');
+  // Zeroes mnemonicBytes. Returns the same as _protectSeed.
+  Future<String?> _protectWallet(
+    Uint8List mnemonicBytes, {
+    required bool isBackedUp,
+  }) {
     final seed = deriveSeedFromMnemonic(mnemonicBytes);
     mnemonicBytes.fillRange(0, mnemonicBytes.length, 0);
+    return _protectSeed(seed, isBackedUp: isBackedUp);
+  }
+
+  // Zeroes seed. Returns why the wallet was not kept, or null once it is
+  // ready.
+  Future<String?> _protectSeed(
+    Uint8List seed, {
+    required bool isBackedUp,
+  }) async {
+    state = const WalletPreparing('Protecting your wallet with biometrics');
     try {
       final publicKey = _derivePublicKeyFromSeed(seed);
       // A usable seed shows as WalletLocked or WalletReady, so one found
@@ -124,7 +167,11 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
       await _seedStore.wipeSeed();
       await _seedStore.storeSeed(seed, promptReason: 'Protect your wallet');
       await _publicKeyStorage.savePublicKey(publicKey);
-      state = WalletReady(publicKey);
+      final wallet = WalletReady(publicKey);
+      if (isBackedUp) {
+        await _backupRecordStorage.saveBackedUpAddress(wallet.address);
+      }
+      state = wallet;
       return null;
     } on BiometricCancelledException {
       return 'Approve with biometrics to protect your wallet.';

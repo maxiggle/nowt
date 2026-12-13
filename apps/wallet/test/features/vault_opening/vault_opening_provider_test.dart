@@ -23,6 +23,9 @@ void main() {
     container = ProviderContainer.test(
       overrides: [
         seedStoreProvider.overrideWithValue(seedStore),
+        backupRecordStorageProvider.overrideWithValue(
+          FakeBackupRecordStorage(),
+        ),
         publicKeyStorageProvider.overrideWithValue(
           FakePublicKeyStorage()..savedPublicKey = deriveTestPublicKey(),
         ),

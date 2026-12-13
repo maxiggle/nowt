@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
+import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
+import 'package:wallet/features/backup/widgets/backup_card.dart';
 import 'package:wallet/features/gnot_price/providers/gnot_price_provider.dart';
 import 'package:wallet/features/gnot_price/widgets/gnot_price_summary.dart';
 import 'package:wallet/features/home/providers/wallet_balance_provider.dart';
@@ -114,6 +116,8 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                       builder: (_, ref, _) => _buildSheetContent(
                         scrollController,
                         ref.watch(transferHistoryProvider),
+                        isBackupMissing:
+                            ref.watch(isWalletBackedUpProvider).value == false,
                       ),
                     ),
                   ),
@@ -149,8 +153,9 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
 
   Widget _buildSheetContent(
     ScrollController scrollController,
-    AsyncValue<TransferHistory> history,
-  ) {
+    AsyncValue<TransferHistory> history, {
+    required bool isBackupMissing,
+  }) {
     final transfers = history.value?.of(_selectedAccount) ?? const <Transfer>[];
     return RefreshIndicator(
       color: Colors.black,
@@ -165,6 +170,10 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
           MediaQuery.paddingOf(context).bottom,
         ),
         children: [
+          if (isBackupMissing) ...[
+            const BackupCard(isBackedUp: false),
+            const SizedBox(height: 10),
+          ],
           const Row(
             children: [
               SizedBox(
