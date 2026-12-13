@@ -1,13 +1,10 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:wallet/core/config/env.dart';
+import 'package:wallet/core/network/indexer_query.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 
 const _maximumTransactionCount = 100;
-const _requestTimeout = Duration(seconds: 20);
 
 // The bank records every coin movement as a transfer event. One out of a
 // vault names only the realm and who was paid, so vault payments are found
@@ -49,7 +46,7 @@ class TransferHistoryClient {
   /// [_maximumTransactionCount] transactions that moved GNOT to or from
   /// [address] or that it made in the vault realm.
   ///
-  /// Throws [TransferHistoryException] if the indexer does not answer.
+  /// Throws [IndexerException] if the indexer does not answer.
   Future<TransferHistory> fetchTransferHistory(String address) async {
     try {
       final transactions =
@@ -84,12 +81,8 @@ class TransferHistoryClient {
         walletTransfers: listTransfersOf(GnotAccount.wallet),
         vaultTransfers: listTransfersOf(GnotAccount.vault),
       );
-    } on http.ClientException catch (exception) {
-      throw TransferHistoryException(exception.message);
-    } on TimeoutException {
-      throw const TransferHistoryException('The indexer did not answer.');
     } on FormatException catch (exception) {
-      throw TransferHistoryException(exception.message);
+      throw IndexerException(exception.message);
     }
   }
 
@@ -115,33 +108,12 @@ class TransferHistoryClient {
   Future<Map<String, Object?>> _queryIndexer(
     String query, [
     Map<String, Object?> variables = const {},
-  ]) async {
-    final response = await _httpClient
-        .post(
-          _indexerUrl,
-          headers: {'content-type': 'application/json'},
-          body: jsonEncode({'query': query, 'variables': variables}),
-        )
-        .timeout(_requestTimeout);
-    if (response.statusCode != 200) {
-      throw TransferHistoryException('HTTP status ${response.statusCode}');
-    }
-    final answer =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
-    if (answer['errors'] case final errors?) {
-      throw TransferHistoryException('$errors');
-    }
-    return answer['data']! as Map<String, Object?>;
-  }
-}
-
-class TransferHistoryException implements Exception {
-  const TransferHistoryException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'TransferHistoryException: $message';
+  ]) => queryIndexer(
+    _indexerUrl,
+    query,
+    httpClient: _httpClient,
+    variables: variables,
+  );
 }
 
 typedef _TransferEvent = ({String from, String to, int amountInUgnot});

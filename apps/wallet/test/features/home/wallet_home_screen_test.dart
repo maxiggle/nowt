@@ -7,12 +7,12 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/app/app.dart';
 import 'package:wallet/core/di/providers.dart';
+import 'package:wallet/core/network/indexer_query.dart';
 import 'package:wallet/features/gnot_price/models/gnot_price.dart';
 import 'package:wallet/features/gnot_price/widgets/gnot_price_summary.dart';
 import 'package:wallet/features/home/widgets/notched_sheet.dart';
 import 'package:wallet/features/home/widgets/send_again_grid.dart';
 import 'package:wallet/features/receive/widgets/address_qr_code.dart';
-import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
 import 'package:wallet/features/transfers/widgets/transfer_row.dart';
@@ -657,7 +657,7 @@ void main() {
   testWidgets('says when the activity cannot be loaded, then retries', (
     tester,
   ) async {
-    transferHistoryClient.nextRequestFailure = const TransferHistoryException(
+    transferHistoryClient.nextRequestFailure = const IndexerException(
       'offline',
     );
     await pumpHomeScreen(tester);
