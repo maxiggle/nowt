@@ -29,8 +29,9 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
 - The **vault** is optional, and the user opens it when they want one. It is
   kept in the [vault realm](../../contracts/vault/README.md) on onyx-1,
   `gno.land/r/g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg/vault/v1`, which holds
-  what leaves it to a daily limit the user chose. Its guardian is
-  `g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg`.
+  what leaves it to a daily limit the user chose. Payments above the limit
+  wait for the vault's guardian, someone the user trusts and chose when
+  opening it. See [Guardian](#guardian).
 
 1. Set up a wallet. A short launch animation opens three pages about the app,
    with one button: **Create wallet** makes a random seed, stores it with
@@ -48,11 +49,12 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
    [Backup](#backup).
 3. Open a vault, if wanted: swipe to its card and tap Open a vault.
    Choose a limit for any 24 hours: 10, 50 or 100 GNOT, or a custom amount
-   above 0. Before the preview the app checks that the node serves onyx-1,
-   that the wallet has no vault yet and that it holds the network fee plus
-   the storage deposit (about 0.345 GNOT on onyx-1). The preview lists the
-   network, owner, guardian, limit, fee and deposit, then the
-   user approves with biometrics. If onyx-1 does not confirm the vault within
+   above 0. Then enter or scan the address of a [guardian](#guardian).
+   Before the preview the app checks that the node serves onyx-1, that the
+   wallet has no vault yet and that it holds the network fee plus the storage
+   deposit (about 0.345 GNOT on onyx-1). The preview lists the network,
+   owner, guardian, limit, fee and deposit, then the user approves with
+   biometrics. If onyx-1 does not confirm the vault within
    30 seconds, the next review looks for it before opening another.
 4. The home screen shows one account at a time: its balance, its buttons, and
    in the sheet below the addresses it paid lately, the price
@@ -115,6 +117,21 @@ locked about 100,000 to 137,000 ugnot, since the vault records every spend
 for 24 hours; a deposit alone was measured at 100 ugnot. A direct send locks
 none.
 
+### Guardian
+
+A vault's guardian approves what its daily limit does not allow. They need
+nowt on their own phone and a little GNOT for the network fee, but never hold
+the owner's GNOT or key.
+
+1. When opening the vault, the owner enters or scans their guardian's `g1`
+   address. The app refuses the owner's own address and the vault realm's.
+
+| Who holds the key | What they can take from the vault |
+|---|---|
+| A thief with the owner's key | up to the daily limit in any 24 hours |
+| A thief with the guardian's key | nothing |
+| Both | everything |
+
 ### Backup
 
 A backup is the wallet's seed, encrypted with a password of at least 12
@@ -158,6 +175,8 @@ Known limits:
   rolling window instead of naming a reset time.
 - Only the owner can add GNOT to a vault: v1 of the realm has no way for
   someone else to pay into one, so the vault card has no QR code.
+- The app cannot change a vault's limit or guardian after it is opened, nor
+  replace a guardian who lost their key. The daily limit still lets the owner move everything out over time.
 - Withdrawals above the limit need the guardian; the app does not request
   them.
 - Activity covers the last 100 transactions that moved GNOT to or from the
@@ -167,7 +186,6 @@ Known limits:
   derived from it. Without a backup, losing the phone or changing its enrolled
   biometrics loses the wallet, and so does deleting the app on Android. The
   first screen says so.
-- The app cannot change a vault's limit after it is opened.
 - Deleting the wallet asks for no biometrics, so it still works once the
   seed can no longer be unlocked. Anyone holding the unlocked phone can do it.
 - An imported recovery phrase and a backup password are Dart `String`s while

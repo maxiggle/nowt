@@ -22,6 +22,7 @@ import '../../fakes.dart';
 import '../../fixtures/test_account.dart';
 
 const _recipientAddress = 'g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj';
+const _friendAddress = 'g16pt0x30c0h04r42hnu37uwrprr7qmu67edsezg';
 
 void main() {
   late FakeGnoRpcClient rpcClient;
@@ -1002,15 +1003,24 @@ void main() {
     await tester.tap(find.text('50'));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
       '50',
     );
     await tester.tap(find.text('Custom'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '25');
+    await tester.enterText(find.byType(TextField).first, '25');
+    await scrollTo(tester, find.text('Review'));
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open a vault'), findsOneWidget);
+    expect(find.text('Approve and open'), findsNothing);
+    await scrollTo(tester, find.byType(TextField).last);
+    await tester.enterText(find.byType(TextField).last, _friendAddress);
+    await scrollTo(tester, find.text('Review'));
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
     expect(find.text('25 GNOT'), findsOneWidget);
+    expect(find.text(_friendAddress), findsOneWidget);
     expect(seedStore.promptReasons, isEmpty);
 
     await scrollTo(tester, find.text('Approve and open'));
