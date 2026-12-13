@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/app/app.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/gnot_price/models/gnot_price.dart';
@@ -28,14 +28,14 @@ void main() {
   late FakeTransferHistoryClient transferHistoryClient;
   late FakeGnotPriceClient priceClient;
   late FakeGnotPriceStorage priceStorage;
-  late FakeGnowtStore seedStore;
+  late FakeNowtStore seedStore;
   late FakePublicKeyStorage publicKeyStorage;
   late FakeBackupRecordStorage backupRecordStorage;
   late FakeBackupFilePicker backupFilePicker;
   String? clipboardText;
 
   setUp(() {
-    seedStore = FakeGnowtStore()..storedSeed = deriveTestSeed();
+    seedStore = FakeNowtStore()..storedSeed = deriveTestSeed();
     publicKeyStorage = FakePublicKeyStorage()
       ..savedPublicKey = deriveTestPublicKey();
     backupRecordStorage = FakeBackupRecordStorage()

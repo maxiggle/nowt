@@ -1,15 +1,15 @@
 import 'dart:typed_data';
 
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/core/config/env.dart';
 
-/// Signs with the seed in [GnowtStore], which asks for biometrics with
+/// Signs with the seed in [NowtStore], which asks for biometrics with
 /// the given prompt reason on every signature.
 class HardwareWrappedSigner implements TransactionSigner {
   HardwareWrappedSigner({
     required this.publicKey,
-    required GnowtStore seedStore,
+    required NowtStore seedStore,
     required String promptReason,
   }) : _seedStore = seedStore,
        _promptReason = promptReason;
@@ -17,7 +17,7 @@ class HardwareWrappedSigner implements TransactionSigner {
   @override
   final Uint8List publicKey;
 
-  final GnowtStore _seedStore;
+  final NowtStore _seedStore;
   final String _promptReason;
 
   @override
@@ -42,7 +42,7 @@ class HardwareWrappedSigner implements TransactionSigner {
 Future<Uint8List> signAndSubmitTransaction(
   Transaction transaction, {
   required GnoRpcClient rpcClient,
-  required GnowtStore seedStore,
+  required NowtStore seedStore,
   required Uint8List publicKey,
   required String promptReason,
 }) async {

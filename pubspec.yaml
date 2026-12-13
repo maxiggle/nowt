@@ -8,8 +8,8 @@ environment:
 workspace:
   - apps/wallet
   - packages/kosmos_dart
-  - packages/gnowt_store
-  - packages/gnowt_store/example
+  - packages/nowt_store
+  - packages/nowt_store/example
 
 dev_dependencies:
   melos: ^8.10.1

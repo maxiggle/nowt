@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet/core/config/env.dart';
 import 'package:wallet/features/gnot_price/data_source/gnot_price_client.dart';
@@ -10,7 +10,7 @@ import 'package:wallet/services/backup_file_picker.dart';
 import 'package:wallet/services/backup_record_storage.dart';
 import 'package:wallet/services/public_key_storage.dart';
 
-final seedStoreProvider = Provider<GnowtStore>((_) => GnowtStore());
+final seedStoreProvider = Provider<NowtStore>((_) => NowtStore());
 
 final publicKeyStorageProvider = Provider<PublicKeyStorage>(
   (_) => PublicKeyStorage(SharedPreferencesAsync()),

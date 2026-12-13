@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gnowt_store/gnowt_store.dart';
 import 'package:kosmos_dart/kosmos_dart.dart';
+import 'package:nowt_store/nowt_store.dart';
 import 'package:wallet/core/di/providers.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
@@ -13,7 +13,7 @@ import '../../fakes.dart';
 import '../../fixtures/test_account.dart';
 
 void main() {
-  late FakeGnowtStore seedStore;
+  late FakeNowtStore seedStore;
   late FakePublicKeyStorage publicKeyStorage;
   late FakeBackupRecordStorage backupRecordStorage;
   late FakeGnoRpcClient rpcClient;
@@ -21,7 +21,7 @@ void main() {
   late WalletSetupNotifier walletSetup;
 
   setUp(() async {
-    seedStore = FakeGnowtStore();
+    seedStore = FakeNowtStore();
     publicKeyStorage = FakePublicKeyStorage();
     backupRecordStorage = FakeBackupRecordStorage();
     rpcClient = FakeGnoRpcClient();
