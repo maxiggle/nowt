@@ -108,13 +108,14 @@ void main() {
     expect(readWallet().address, testAddress);
   });
 
-  test('removeWallet wipes the seed and the public key', () async {
+  test('removeWallet wipes everything kept about the wallet', () async {
     await walletSetup.importWallet(testMnemonic);
 
     await walletSetup.removeWallet();
 
     expect(seedStore.storedSeed, isNull);
     expect(publicKeyStorage.savedPublicKey, isNull);
+    expect(backupRecordStorage.backedUpAddress, isNull);
     expect(readSetup(), isA<WalletMissing>());
   });
 

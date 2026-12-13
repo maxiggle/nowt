@@ -17,6 +17,7 @@ class HomeHeader extends StatefulWidget {
     required this.selectedAccount,
     required this.onAccountSelected,
     required this.onOpenNotifications,
+    required this.onOpenMore,
     super.key,
   });
 
@@ -29,6 +30,7 @@ class HomeHeader extends StatefulWidget {
   final GnotAccount selectedAccount;
   final ValueChanged<GnotAccount> onAccountSelected;
   final VoidCallback onOpenNotifications;
+  final VoidCallback onOpenMore;
 
   @override
   State<HomeHeader> createState() => _HomeHeaderState();
@@ -65,6 +67,7 @@ class _HomeHeaderState extends State<HomeHeader> {
                 _AccountCard(
                   account: account,
                   onOpenNotifications: widget.onOpenNotifications,
+                  onOpenMore: widget.onOpenMore,
                   onSwitchAccount: _showCard,
                 ),
             ],
@@ -85,11 +88,13 @@ class _AccountCard extends ConsumerWidget {
   const _AccountCard({
     required this.account,
     required this.onOpenNotifications,
+    required this.onOpenMore,
     required this.onSwitchAccount,
   });
 
   final GnotAccount account;
   final VoidCallback onOpenNotifications;
+  final VoidCallback onOpenMore;
   final ValueChanged<GnotAccount> onSwitchAccount;
 
   bool get _isWallet => account == GnotAccount.wallet;
@@ -206,6 +211,17 @@ class _AccountCard extends ConsumerWidget {
                   color: Colors.black,
                   size: 23,
                 ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            _HeaderButton(
+              tooltip: 'More',
+              color: _accentColor,
+              onPressed: onOpenMore,
+              child: const Icon(
+                Icons.more_horiz,
+                color: Colors.black,
+                size: 23,
               ),
             ),
           ],

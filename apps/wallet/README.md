@@ -44,7 +44,8 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
    the app offers to unlock that wallet with biometrics and replaces it only
    after the user confirms deleting it.
 2. Back up the wallet. The home screen asks for it until a backup is saved,
-   and the notifications screen always offers it. See [Backup](#backup).
+   and the notifications and More screens always offer it. See
+   [Backup](#backup).
 3. Open a vault, if wanted: swipe to its card and tap Open a vault.
    Choose a limit for any 24 hours: 10, 50 or 100 GNOT, or a custom amount
    above 0. Before the preview the app checks that the node serves onyx-1,
@@ -72,7 +73,12 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
      it from the wallet.
 
    The bell opens the notifications: what needs attention, then GNOT sent and
-   received by either account.
+   received by either account. The button beside it opens More, which holds
+   the backup and **Delete wallet from this phone**. Deleting takes a screen
+   of its own, which offers a backup first if there is none, says what is
+   needed to get the wallet back and waits for the user to tick that they
+   agree. It wipes the seed, the public key and the backup record from the
+   phone, and touches neither the GNOT on onyx-1 nor a saved backup file.
 5. Send GNOT from either account: enter a `g1` address, typed or scanned, and
    an amount, then tap Review. The vault's form also fills in the wallet's
    own address, to move GNOT back. Add asks only for an amount. Each is one
@@ -162,8 +168,8 @@ Known limits:
   biometrics loses the wallet, and so does deleting the app on Android. The
   first screen says so.
 - The app cannot change a vault's limit after it is opened.
-- The app has no button to remove a wallet: uninstall it instead. On an
-  iPhone, then install it again and choose "Delete it and start over".
+- Deleting the wallet asks for no biometrics, so it still works once the
+  seed can no longer be unlocked. Anyone holding the unlocked phone can do it.
 - An imported recovery phrase and a backup password are Dart `String`s while
   they are in their fields, since a text field can hold nothing else. Only the
   seed is kept, in bytes that are zeroed after use.
@@ -204,8 +210,9 @@ lib/
   services/                signing with the stored seed, backup files, public key
                            storage
   shared/                  utilities and widgets that several features use
-  features/<name>/         backup, gnot_price, home, notifications, receive,
-                           send, transfers, vault_opening, wallet_setup
+  features/<name>/         backup, gnot_price, home, more, notifications,
+                           receive, send, transfers, vault_opening,
+                           wallet_setup
     data_source/           reads from the network, or kept on the phone
     models/                the feature's data
     providers/             the Riverpod state behind its screens

@@ -22,12 +22,18 @@ final walletSetupProvider =
 
 /// The wallet on this phone, for the screens that only show once it is
 /// ready.
-final readyWalletProvider = Provider<WalletReady>(
-  (ref) => switch (ref.watch(walletSetupProvider)) {
-    final WalletReady wallet => wallet,
-    _ => throw StateError('This phone has no wallet yet.'),
-  },
+final readyWalletProvider = NotifierProvider<ReadyWalletNotifier, WalletReady>(
+  ReadyWalletNotifier.new,
 );
+
+class ReadyWalletNotifier extends Notifier<WalletReady> {
+  // The screens of a deleted wallet still show it while they close.
+  @override
+  WalletReady build() => switch (ref.watch(walletSetupProvider)) {
+    final WalletReady wallet => wallet,
+    _ => stateOrNull ?? (throw StateError('This phone has no wallet yet.')),
+  };
+}
 
 /// Finds, creates, imports, restores and removes this phone's wallet.
 class WalletSetupNotifier extends Notifier<WalletSetupState> {
@@ -140,6 +146,7 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
   Future<void> removeWallet() async {
     await _seedStore.wipeSeed();
     await _publicKeyStorage.deletePublicKey();
+    await _backupRecordStorage.deleteBackedUpAddress();
     state = const WalletMissing();
   }
 

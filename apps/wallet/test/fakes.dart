@@ -17,6 +17,7 @@ import 'package:wallet/services/public_key_storage.dart';
 class FakeGnowtStore implements GnowtStore {
   Uint8List? storedSeed;
   Exception? nextPromptFailure;
+  Exception? nextWipeFailure;
   final promptReasons = <String>[];
 
   @override
@@ -38,7 +39,12 @@ class FakeGnowtStore implements GnowtStore {
   }
 
   @override
-  Future<void> wipeSeed() async => storedSeed = null;
+  Future<void> wipeSeed() async {
+    final wipeFailure = nextWipeFailure;
+    nextWipeFailure = null;
+    if (wipeFailure != null) throw wipeFailure;
+    storedSeed = null;
+  }
 
   void _showPrompt(String promptReason) {
     promptReasons.add(promptReason);
@@ -71,6 +77,9 @@ class FakeBackupRecordStorage implements BackupRecordStorage {
   @override
   Future<void> saveBackedUpAddress(String address) async =>
       backedUpAddress = address;
+
+  @override
+  Future<void> deleteBackedUpAddress() async => backedUpAddress = null;
 }
 
 /// A place in the phone's file picker that holds one backup.

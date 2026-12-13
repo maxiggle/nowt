@@ -15,6 +15,7 @@ import 'package:wallet/features/receive/widgets/address_qr_code.dart';
 import 'package:wallet/features/transfers/data_source/transfer_history_client.dart';
 import 'package:wallet/features/transfers/models/gnot_account.dart';
 import 'package:wallet/features/transfers/models/transfer.dart';
+import 'package:wallet/features/transfers/widgets/transfer_row.dart';
 import 'package:wallet/features/wallet_setup/widgets/launch_intro.dart';
 
 import '../../fakes.dart';
@@ -875,6 +876,116 @@ void main() {
     await tester.pumpAndSettle();
     expect(seedStore.storedSeed, isNull);
     expect(find.text('Create wallet'), findsOneWidget);
+  });
+
+  group('deleting the wallet from the More screen', () {
+    Future<void> openWalletDeletion(WidgetTester tester) async {
+      await pumpHomeScreen(tester);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete wallet from this phone'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapDelete(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete wallet'));
+      await tester.pumpAndSettle();
+    }
+
+    // A list builds an item only once it is near the screen.
+    Future<void> scrollToLazyItem(WidgetTester tester, Finder finder) async {
+      await tester.scrollUntilVisible(
+        finder,
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .last,
+      );
+      await scrollTo(tester, finder);
+    }
+
+    testWidgets('needs the user to agree first, then starts over', (
+      tester,
+    ) async {
+      await openWalletDeletion(tester);
+      expect(find.textContaining('your backup file'), findsOneWidget);
+      expect(find.text('Back up your wallet'), findsNothing);
+
+      await tapDelete(tester);
+      expect(seedStore.storedSeed, isNotNull);
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tapDelete(tester);
+      expect(seedStore.storedSeed, isNull);
+      expect(publicKeyStorage.savedPublicKey, isNull);
+      expect(backupRecordStorage.backedUpAddress, isNull);
+
+      await tester.tap(find.text('Create wallet'));
+      await tester.pumpAndSettle();
+      final newAddress = deriveAddressFromPublicKey(
+        publicKeyStorage.savedPublicKey!,
+      );
+      expect(newAddress, isNot(testAddress));
+      expect(find.text(shortenAddress(newAddress)), findsOneWidget);
+      expect(find.text(shortenAddress(testAddress)), findsNothing);
+      expect(find.text('Back up your wallet'), findsOneWidget);
+    });
+
+    testWidgets('warns that a wallet without a backup can be lost', (
+      tester,
+    ) async {
+      backupRecordStorage.backedUpAddress = null;
+      await openWalletDeletion(tester);
+
+      expect(find.textContaining('has no backup'), findsOneWidget);
+      await tester.tap(find.text('Back up your wallet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Backup password'), findsOneWidget);
+    });
+
+    testWidgets('keeps the wallet and says so when deleting fails', (
+      tester,
+    ) async {
+      await openWalletDeletion(tester);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+
+      seedStore.nextWipeFailure = PlatformException(code: 'keychain');
+      await tapDelete(tester);
+      expect(find.textContaining('could not be deleted'), findsOneWidget);
+      expect(seedStore.storedSeed, isNotNull);
+
+      await tapDelete(tester);
+      expect(seedStore.storedSeed, isNull);
+      expect(find.text('Create wallet').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      backupRecordStorage.backedUpAddress = null;
+      await pumpHomeScreen(tester, phoneSize: const Size(320, 568));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await scrollToLazyItem(
+        tester,
+        find.text('Delete wallet from this phone'),
+      );
+      await tester.tap(find.text('Delete wallet from this phone'));
+      await tester.pumpAndSettle();
+      await scrollToLazyItem(tester, find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      final deleteButton = find.widgetWithText(FilledButton, 'Delete wallet');
+      await scrollToLazyItem(tester, deleteButton);
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+      expect(seedStore.storedSeed, isNull);
+    });
   });
 
   testWidgets('the vault card opens a vault with a chosen limit', (

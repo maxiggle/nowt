@@ -39,8 +39,8 @@ void main() {
       overrides: [
         seedStoreProvider.overrideWithValue(seedStore),
         rpcClientProvider.overrideWithValue(rpcClient),
-        readyWalletProvider.overrideWithValue(
-          WalletReady(deriveTestPublicKey()),
+        readyWalletProvider.overrideWithBuild(
+          (_, _) => WalletReady(deriveTestPublicKey()),
         ),
       ],
     );
