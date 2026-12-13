@@ -1,4 +1,4 @@
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:wallet/core/config/env.dart';
 
 /// Throws [WrongNetworkException] unless the node serves [Env.chainId].

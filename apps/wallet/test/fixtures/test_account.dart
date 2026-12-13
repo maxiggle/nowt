@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 
 // TEST ONLY. The public gnodev test1 mnemonic. It must never hold real funds.
 const testMnemonic =

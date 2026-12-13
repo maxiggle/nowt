@@ -1,4 +1,4 @@
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 
 /// Which way a send moves the user's GNOT.
 enum SendRoute { walletToRecipient, vaultToRecipient, walletToVault }

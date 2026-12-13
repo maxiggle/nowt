@@ -84,7 +84,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-      # gnokey and gnodev run the vault realm's and gno_dart's integration tests.
+      # gnokey and gnodev run the vault realm's and kosmos_dart's integration tests.
       - name: Install gno, gnokey and gnodev
         run: |
           git clone --depth 1 --branch "$GNO_VERSION" https://github.com/gnolang/gno.git "$RUNNER_TEMP/gno"

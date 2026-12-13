@@ -1,4 +1,4 @@
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 
 /// Says how much [exception]'s transaction needs, for [purpose], and how
 /// far the wallet falls short.

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:gno_dart/gno_dart.dart';
+import 'package:kosmos_dart/kosmos_dart.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:wallet/core/theme/app_text_styles.dart';
 
