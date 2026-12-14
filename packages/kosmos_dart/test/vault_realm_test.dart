@@ -91,6 +91,7 @@ void main() {
       );
 
       expect(guardianship!.guardianAddress, guardianAddress);
+      expect(guardianship.dailyLimitInUgnot, 10000000);
       expect(guardianship.pendingWithdrawals, isEmpty);
       expect(queries, ['$vaultPackagePath:$ownerAddress']);
     });

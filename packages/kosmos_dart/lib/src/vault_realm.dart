@@ -7,11 +7,15 @@ import 'package:kosmos_dart/src/transaction.dart';
 // "(5000000 int64)".
 final _int64ResultPattern = RegExp(r'^\((-?\d+) int64\)$');
 
-// The realm has no function that lists the withdrawals waiting for a
-// guardian, so they are read from the tables its Render writes. Deployed
-// code cannot change, so neither can they.
+// The realm has no function that returns the daily limit or lists the
+// withdrawals waiting for a guardian, so they are read from the tables its
+// Render writes. Deployed code cannot change, so neither can they.
 final _guardianRowPattern = RegExp(
   r'^\| Guardian \| (g1[a-z0-9]+) \|$',
+  multiLine: true,
+);
+final _dailyLimitRowPattern = RegExp(
+  r'^\| Daily limit \| (\d+) ugnot \|$',
   multiLine: true,
 );
 final _pendingWithdrawalRowPattern = RegExp(
@@ -44,7 +48,8 @@ class Vault {
   final int remainingDailyLimitInUgnot;
 }
 
-/// Who guards a vault, and the withdrawals that wait for them.
+/// Who guards a vault, the daily limit they guard, and the withdrawals that
+/// wait for them.
 ///
 /// ```dart
 /// final guardianship = await rpcClient.fetchVaultGuardianship(
@@ -57,11 +62,16 @@ class VaultGuardianship {
   /// Creates the guardianship of a vault.
   const VaultGuardianship({
     required this.guardianAddress,
+    required this.dailyLimitInUgnot,
     required this.pendingWithdrawals,
   });
 
   /// The address that approves what the daily limit does not allow.
   final String guardianAddress;
+
+  /// What the owner can withdraw in any 24 hours without the guardian.
+  /// [Vault.remainingDailyLimitInUgnot] says how much of it is left.
+  final int dailyLimitInUgnot;
 
   /// The withdrawals the owner asked for, oldest first.
   final List<PendingVaultWithdrawal> pendingWithdrawals;
@@ -188,8 +198,8 @@ extension VaultQueries on GnoRpcClient {
   }
 
   /// Fetches who guards the vault [ownerAddress] holds in the vault realm at
-  /// [packagePath] and the withdrawals waiting for them, or null if it has
-  /// no vault.
+  /// [packagePath], its daily limit and the withdrawals waiting for the
+  /// guardian, or null if it has no vault.
   ///
   /// ```dart
   /// final guardianship = await rpcClient.fetchVaultGuardianship(
@@ -214,8 +224,13 @@ extension VaultQueries on GnoRpcClient {
     if (guardianRow == null) {
       throw FormatException('The realm shows no vault guardian', markdown);
     }
+    final dailyLimitRow = _dailyLimitRowPattern.firstMatch(markdown);
+    if (dailyLimitRow == null) {
+      throw FormatException('The realm shows no daily limit', markdown);
+    }
     return VaultGuardianship(
       guardianAddress: guardianRow.group(1)!,
+      dailyLimitInUgnot: int.parse(dailyLimitRow.group(1)!),
       pendingWithdrawals: [
         for (final row in _pendingWithdrawalRowPattern.allMatches(markdown))
           PendingVaultWithdrawal(
