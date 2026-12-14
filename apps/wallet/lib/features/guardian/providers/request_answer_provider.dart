@@ -166,30 +166,28 @@ class RequestAnswerNotifier extends Notifier<RequestAnswerState> {
   }
 }
 
-const _requestGoneMessage =
-    'This request no longer waits: it was already approved or cancelled.';
-const _notGuardianMessage =
-    'You are no longer the guardian of this vault, so you cannot approve '
-    'this.';
+const _requestGoneMessage = 'This request was already approved or cancelled.';
+const _notGuardianMessage = 'You are no longer the guardian of this vault.';
 const _vaultTooLowMessage =
-    'The vault holds less than this payment now. Its owner has to add GNOT '
-    'or cancel the request.';
+    'The vault does not hold enough for this payment. Its owner has to add '
+    'GNOT first.';
 
 String _describeAnswerFailure(Exception exception) => switch (exception) {
   _RequestGoneException() => _requestGoneMessage,
   _NotGuardianException() => _notGuardianMessage,
   BiometricCancelledException() =>
-    'Nothing was sent: the biometric approval was cancelled.',
+    'Nothing was sent. The approval was cancelled.',
   BiometricUnavailableException() => biometricsMissingMessage,
   SeedInvalidatedException() => seedInvalidatedMessage,
   WrongNetworkException(:final chainId) =>
-    'The node serves $chainId, not ${Env.chainId}, so nothing was sent.',
-  InsufficientFundsException() =>
-    '${describeShortfall(exception, purpose: 'Answering this request')} Add '
-        'GNOT to your wallet, then try again.',
+    'Nothing was sent. The app reached $chainId instead of ${Env.chainId}.',
+  InsufficientFundsException() => describeShortfall(
+    exception,
+    purpose: 'to answer this',
+  ),
   AccountNotFoundException() =>
-    'Your wallet has no GNOT on onyx-1 yet, and answering costs a small '
-        'network fee. Add some, then try again.',
+    'Your wallet has no GNOT to pay the network fee. Get some from the '
+        'onyx-1 faucet first.',
   TransactionSimulationFailedException(:final isRealmPanic, :final reason) ||
   TransactionRejectedException(
     :final isRealmPanic,
@@ -198,14 +196,13 @@ String _describeAnswerFailure(Exception exception) => switch (exception) {
     VaultRefusal.withdrawalNotFound => _requestGoneMessage,
     VaultRefusal.notGuardian => _notGuardianMessage,
     VaultRefusal.insufficientBalance => _vaultTooLowMessage,
-    _ => 'onyx-1 refused this. Try again in a minute.',
+    _ => 'Nothing was sent. onyx-1 refused it. Try again in a minute.',
   },
   _UnconfirmedAnswerException(:final transactionHash) =>
     'This may have gone through, but onyx-1 has not confirmed it. Before '
         'trying again, look up transaction '
         '${encodeHexUppercase(transactionHash)}.',
-  RpcRequestException() =>
-    'Could not reach onyx-1. Check your connection, then try again.',
+  RpcRequestException() => 'Could not reach onyx-1. Check your connection.',
   _ => 'Something went wrong. Try again.',
 };
 

@@ -84,7 +84,9 @@ class WalletBackupNotifier extends Notifier<WalletBackupState> {
       if (isSaved) ref.invalidate(isWalletBackedUpProvider);
       state = isSaved
           ? const BackupSaved()
-          : const BackupNotSaved(errorMessage: 'Your backup was not saved.');
+          : const BackupNotSaved(
+              errorMessage: 'Backup not saved. You closed the file picker.',
+            );
     } on Exception catch (exception) {
       if (!ref.mounted) return;
       state = BackupNotSaved(errorMessage: _describeFailure(exception));
@@ -109,17 +111,16 @@ class WalletBackupNotifier extends Notifier<WalletBackupState> {
 
 String? _describePasswordProblem(String password, String confirmation) {
   if (password.length < _minimumPasswordLength) {
-    return 'Use at least $_minimumPasswordLength characters.';
+    return 'Use a password of at least $_minimumPasswordLength characters.';
   }
   return password == confirmation ? null : 'The two passwords are different.';
 }
 
 String _describeFailure(Exception exception) => switch (exception) {
   BiometricCancelledException() =>
-    'Approve with biometrics to back up your wallet.',
+    'Backup not saved. The approval was cancelled.',
   BiometricUnavailableException() => biometricsMissingMessage,
   SeedInvalidatedException() => seedInvalidatedMessage,
-  PlatformException() =>
-    'The file could not be saved there. Try again or choose another place.',
-  _ => 'Your backup could not be made. Try again.',
+  PlatformException() => 'Backup not saved. Choose another place for the file.',
+  _ => 'Backup not saved. Something went wrong. Try again.',
 };

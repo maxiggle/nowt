@@ -73,10 +73,18 @@ void main() {
   group('from the vault', () {
     setUp(() {
       openSendScreen(SendRoute.vaultToRecipient);
-      rpcClient.vault = (
-        balanceInUgnot: 5000000,
-        remainingDailyLimitInUgnot: 2000000,
-      );
+      rpcClient
+        ..vault = (
+          balanceInUgnot: 5000000,
+          remainingDailyLimitInUgnot: 2000000,
+        )
+        ..guardianshipsByOwner = {
+          testAddress: const VaultGuardianship(
+            guardianAddress: _guardianAddress,
+            dailyLimitInUgnot: 2000000,
+            pendingWithdrawals: [],
+          ),
+        };
     });
 
     test('withdraws to the recipient, and the wallet pays the costs', () async {
@@ -120,19 +128,31 @@ void main() {
 
       expect(
         readEditing().errorMessage,
-        contains('send 2 GNOT more right now'),
+        'You cannot send past your daily limit of 2 GNOT. Ask your guardian '
+        'for a larger transfer?',
       );
-      expect(readEditing().errorMessage, contains('24 hours'));
       expect(rpcClient.simulatedMessages, isEmpty);
     });
 
+    test('says what is left once some of the limit is used', () async {
+      rpcClient.vault = (
+        balanceInUgnot: 5000000,
+        remainingDailyLimitInUgnot: 500000,
+      );
+
+      await sendNotifier.reviewSend(
+        recipientAddress: _recipientAddress,
+        gnotAmountText: '1',
+      );
+
+      expect(
+        readEditing().errorMessage,
+        'You have 0.5 GNOT left of your daily limit of 2 GNOT. Ask your '
+        'guardian for a larger transfer?',
+      );
+    });
+
     test('asks the guardian for a payment above the limit', () async {
-      rpcClient.guardianshipsByOwner = {
-        testAddress: const VaultGuardianship(
-          guardianAddress: _guardianAddress,
-          pendingWithdrawals: [],
-        ),
-      };
       await sendNotifier.reviewSend(
         recipientAddress: _recipientAddress,
         gnotAmountText: '3',
@@ -181,7 +201,7 @@ void main() {
         gnotAmountText: '6',
       );
 
-      expect(readEditing().errorMessage, contains('your vault holds 5 GNOT'));
+      expect(readEditing().errorMessage, contains('only holds 5 GNOT'));
       expect(readEditing().canAskGuardian, isFalse);
     });
 
@@ -196,7 +216,11 @@ void main() {
         gnotAmountText: '0.1',
       );
 
-      expect(readEditing().errorMessage, contains('used all'));
+      expect(
+        readEditing().errorMessage,
+        'You have used your daily limit of 2 GNOT. Ask your guardian to '
+        'approve this transfer?',
+      );
       expect(rpcClient.simulatedMessages, isEmpty);
     });
 
@@ -211,7 +235,7 @@ void main() {
         gnotAmountText: '1.5',
       );
 
-      expect(readEditing().errorMessage, contains('your vault holds 1 GNOT'));
+      expect(readEditing().errorMessage, contains('only holds 1 GNOT'));
       expect(rpcClient.simulatedMessages, isEmpty);
     });
 
@@ -229,7 +253,7 @@ void main() {
         gnotAmountText: '1',
       );
 
-      expect(readEditing().errorMessage, contains('daily limit has left'));
+      expect(readEditing().errorMessage, contains('past your daily limit'));
       expect(readEditing().errorMessage, isNot(contains('vault:')));
     });
   });
@@ -334,7 +358,7 @@ void main() {
       gnotAmountText: '1',
     );
 
-    expect(readEditing().errorMessage, contains('could not reach onyx-1'));
+    expect(readEditing().errorMessage, contains('Could not reach onyx-1'));
     expect(rpcClient.simulatedMessages, isEmpty);
   });
 
@@ -348,7 +372,7 @@ void main() {
       gnotAmountText: '1',
     );
 
-    expect(readEditing().errorMessage, contains('0.6 GNOT short'));
+    expect(readEditing().errorMessage, contains('at least 0.6 GNOT more'));
     expect(rpcClient.simulatedMessages, isEmpty);
   });
 
@@ -360,9 +384,7 @@ void main() {
 
     await sendNotifier.reviewSend(gnotAmountText: '1');
 
-    expect(readEditing().errorMessage, contains('needs 1.107078 GNOT'));
-    expect(readEditing().errorMessage, contains('holds 1.1 GNOT'));
-    expect(readEditing().errorMessage, contains('0.007078 GNOT short'));
+    expect(readEditing().errorMessage, contains('need 0.007078 GNOT more'));
     expect(rpcClient.submittedTransactions, isEmpty);
   });
 
@@ -379,7 +401,7 @@ void main() {
       gnotAmountText: '1',
     );
 
-    expect(readEditing().errorMessage, contains('onyx-1 would refuse'));
+    expect(readEditing().errorMessage, contains('would fail'));
     expect(readEditing().errorMessage, isNot(contains('ugnot')));
   });
 
@@ -497,7 +519,10 @@ void main() {
       await sendNotifier.approveAndSend();
 
       expect(readReviewing().errorMessage, isNot(contains('Not sent')));
-      expect(readReviewing().errorMessage, contains('may have gone through'));
+      expect(
+        readReviewing().errorMessage,
+        contains('may have gone through'),
+      );
       expect(
         readReviewing().errorMessage,
         contains(
@@ -513,7 +538,10 @@ void main() {
 
       await sendNotifier.approveAndSend();
 
-      expect(readReviewing().errorMessage, contains('may have gone through'));
+      expect(
+        readReviewing().errorMessage,
+        contains('may have gone through'),
+      );
       expect(readReviewing().errorMessage, contains('AB01'));
     });
   });

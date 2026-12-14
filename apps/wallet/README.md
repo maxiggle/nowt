@@ -190,8 +190,8 @@ Known limits:
   onyx-1 GNOT in the wallet, which has no value. Onbloc does not document the
   service, so it may change or stop without notice.
 - The vault realm exposes only what the daily limit has left, not when
-  each earlier send leaves the 24-hour window, so the app explains the
-  rolling window instead of naming a reset time.
+  each earlier send leaves the 24-hour window, so the app cannot name a
+  reset time.
 - Only the owner can add GNOT to a vault: v1 of the realm has no way for
   someone else to pay into one, so the vault card has no QR code.
 - The app cannot change a vault's limit or guardian after it is opened, nor

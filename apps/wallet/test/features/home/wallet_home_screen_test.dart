@@ -436,6 +436,7 @@ void main() {
       bool isRequestWaiting = false,
     }) => VaultGuardianship(
       guardianAddress: guardianAddress,
+      dailyLimitInUgnot: 2000000,
       pendingWithdrawals: [if (isRequestWaiting) createPendingWithdrawal()],
     );
 

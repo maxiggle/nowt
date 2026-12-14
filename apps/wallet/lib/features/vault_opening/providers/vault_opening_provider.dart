@@ -46,7 +46,7 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
     final dailyLimitInUgnot = parseGnotAmountToUgnot(gnotAmountText);
     if (dailyLimitInUgnot == null || dailyLimitInUgnot == 0) {
       state = const VaultLimitChoosing(
-        errorMessage: 'Enter a daily limit in GNOT above 0, such as 25.',
+        errorMessage: 'Enter a daily limit above 0 GNOT, such as 25.',
       );
       return;
     }
@@ -120,8 +120,8 @@ class VaultOpeningNotifier extends Notifier<VaultOpeningState> {
   ) async {
     const unconfirmed = VaultLimitChoosing(
       errorMessage:
-          'Your vault was submitted, but onyx-1 has not confirmed it yet. '
-          'Review again in a minute to check.',
+          'onyx-1 has not confirmed your vault yet. Tap Review in a minute to '
+          'check.',
     );
     try {
       await _rpcClient.waitForTransaction(transactionHash);
@@ -173,35 +173,35 @@ String? _describeGuardianProblem(
   required String ownerAddress,
 }) {
   if (!isValidAddress(guardianAddress)) {
-    return "Enter your guardian's g1 address, and check it for typos.";
+    return "Enter your guardian's g1 address and check it for typos.";
   }
   // The realm refuses the first, and nobody could approve for the second.
   if (guardianAddress == ownerAddress) {
-    return 'That is your own address. Your guardian has to be someone else.';
+    return 'You cannot be your own guardian. Enter the address of someone '
+        'you trust.';
   }
   if (guardianAddress == Env.vaultRealmAddress) {
-    return 'That address belongs to the vault realm, which cannot approve '
-        'anything. Enter the address of someone you trust.';
+    return 'The vault cannot guard itself. Enter the address of someone you '
+        'trust.';
   }
   return null;
 }
 
 String _describeOpeningFailure(Exception exception) => switch (exception) {
-  InsufficientFundsException() =>
-    '${describeShortfall(exception, purpose: 'Opening your vault')} Add GNOT '
-        'to your address, then try again.',
+  InsufficientFundsException() => describeShortfall(
+    exception,
+    purpose: 'to open your vault',
+  ),
   AccountNotFoundException() =>
-    'Your wallet has no GNOT on onyx-1 yet, and opening a vault needs about '
-        '0.35. Add some from the onyx-1 faucet, then try again.',
+    'Your wallet has no GNOT yet. Opening a vault needs about 0.35. Get some '
+        'from the onyx-1 faucet first.',
   BiometricCancelledException() =>
-    'Not opened: the biometric approval was cancelled.',
+    'Vault not opened. The approval was cancelled.',
   BiometricUnavailableException() => biometricsMissingMessage,
   SeedInvalidatedException() => seedInvalidatedMessage,
   WrongNetworkException(:final chainId) =>
-    'The node serves $chainId, not ${Env.chainId}, so your vault cannot be '
-        'opened there.',
+    'Vault not opened. The app reached $chainId instead of ${Env.chainId}.',
   RpcRequestException() =>
-    'Could not reach onyx-1 to open your vault. Check your connection, then '
-        'try again.',
-  _ => 'onyx-1 did not open your vault. Try again in a minute.',
+    'Vault not opened. Could not reach onyx-1. Check your connection.',
+  _ => 'Vault not opened. Something went wrong. Try again in a minute.',
 };

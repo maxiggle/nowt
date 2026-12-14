@@ -32,6 +32,7 @@ void main() {
     bool isRequestWaiting = true,
   }) => VaultGuardianship(
     guardianAddress: guardianAddress,
+    dailyLimitInUgnot: 10000000,
     pendingWithdrawals: [if (isRequestWaiting) pendingWithdrawal],
   );
 
@@ -151,7 +152,7 @@ void main() {
 
     await openRequest(approval);
 
-    expect(readCheckError(approval), contains('no longer waits'));
+    expect(readCheckError(approval), contains('already approved or cancelled'));
     expect(rpcClient.simulatedMessages, isEmpty);
   });
 
@@ -176,7 +177,7 @@ void main() {
 
     await openRequest(approval);
 
-    expect(readCheckError(approval), contains('holds less than this payment'));
+    expect(readCheckError(approval), contains('does not hold enough'));
     expect(readCheckError(approval), isNot(contains('vault:')));
   });
 

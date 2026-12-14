@@ -175,10 +175,15 @@ class SendNotifier extends Notifier<SendState> {
         if (amountInUgnot <= vault.remainingDailyLimitInUgnot) {
           remainingDailyLimitAfterSendInUgnot =
               vault.remainingDailyLimitInUgnot - amountInUgnot;
-        } else if (mayAskGuardian) {
-          guardianAddress = await _fetchGuardianAddress();
         } else {
-          throw _DailyLimitExceededException(vault.remainingDailyLimitInUgnot);
+          final guardianship = await _fetchGuardianship();
+          if (!mayAskGuardian) {
+            throw _DailyLimitExceededException(
+              dailyLimitInUgnot: guardianship.dailyLimitInUgnot,
+              remainingDailyLimitInUgnot: vault.remainingDailyLimitInUgnot,
+            );
+          }
+          guardianAddress = guardianship.guardianAddress;
         }
       }
     }
@@ -224,62 +229,49 @@ class SendNotifier extends Notifier<SendState> {
     );
   }
 
-  Future<String> _fetchGuardianAddress() async {
+  Future<VaultGuardianship> _fetchGuardianship() async {
     final guardianship = await _rpcClient.fetchVaultGuardianship(
       Env.vaultPackagePath,
       _wallet.address,
     );
     if (guardianship == null) throw const _NoVaultException();
-    return guardianship.guardianAddress;
+    return guardianship;
   }
 }
 
 String? _describeRecipientProblem(String recipientAddress) {
   if (!isValidAddress(recipientAddress)) {
-    return 'That is not a valid gno.land address. Check it for typos.';
+    return 'Enter a valid g1 address. Check it for typos.';
   }
   // GNOT sent there without calling the realm belongs to no vault, so
   // nobody could ever take it out.
   if (recipientAddress == Env.vaultRealmAddress) {
-    return 'That address belongs to the vault realm, and GNOT sent to it is '
-        'lost. To fill your vault, swipe to it on the home screen and tap '
-        'Add.';
+    return 'GNOT sent to this address is lost. To fill your vault, tap Add '
+        'on its card.';
   }
   return null;
 }
 
-const _rollingWindowExplanation =
-    'The limit counts the last 24 hours, so it frees up as each earlier '
-    'send passes 24 hours.';
-
 String _describeSendFailure(Exception exception) => switch (exception) {
-  BiometricCancelledException() =>
-    'Not sent: the biometric approval was cancelled.',
-  BiometricUnavailableException() =>
-    'Not sent: set up a screen lock and Face ID or a fingerprint first.',
+  BiometricCancelledException() => 'Not sent. The approval was cancelled.',
+  BiometricUnavailableException() => biometricsMissingMessage,
   SeedInvalidatedException() => seedInvalidatedMessage,
   WrongNetworkException(:final chainId) =>
-    'Not sent: the node serves $chainId, not ${Env.chainId}.',
-  InsufficientFundsException() =>
-    'Not sent: ${describeShortfall(exception, purpose: 'this send')}',
+    'Not sent. The app reached $chainId instead of ${Env.chainId}.',
+  InsufficientFundsException() => describeShortfall(
+    exception,
+    purpose: 'to send this',
+  ),
   _NoVaultException() => _noVaultMessage,
   _VaultBalanceExceededException(:final balanceInUgnot) =>
-    'Not sent: your vault holds ${formatUgnotAsGnot(balanceInUgnot)} GNOT. '
-        'Add more from your wallet first.',
-  _DailyLimitExceededException(:final remainingDailyLimitInUgnot)
-      when remainingDailyLimitInUgnot == 0 =>
-    "Not sent: you have used all of your vault's daily limit. "
-        '$_rollingWindowExplanation',
-  _DailyLimitExceededException(:final remainingDailyLimitInUgnot) =>
-    "Not sent: your vault's daily limit lets you send "
-        '${formatUgnotAsGnot(remainingDailyLimitInUgnot)} GNOT more right '
-        'now. $_rollingWindowExplanation',
+    'Your vault only holds ${formatUgnotAsGnot(balanceInUgnot)} GNOT. Add '
+        'more first.',
+  _DailyLimitExceededException() => _describeExceededLimit(exception),
   AccountNotFoundException() =>
-    'This address has no GNOT on onyx-1 yet. Fund it from the faucet first.',
+    'Your wallet has no GNOT yet. Get some from the onyx-1 faucet first.',
   TransactionSimulationFailedException(:final isRealmPanic, :final reason) =>
     _describeVaultRefusal(isRealmPanic: isRealmPanic, reason: reason) ??
-        'Not sent: onyx-1 would refuse this send. Check the address and '
-            'amount, then try again.',
+        'This send would fail. Check the address and the amount.',
   _UnconfirmedSendException(:final transactionHash) =>
     'This may have gone through, but onyx-1 has not confirmed it. '
         'Before trying again, look up transaction '
@@ -288,16 +280,32 @@ String _describeSendFailure(Exception exception) => switch (exception) {
   // after a send from another phone.
   TransactionRejectedException(:final isRealmPanic, :final reason) =>
     _describeVaultRefusal(isRealmPanic: isRealmPanic, reason: reason) ??
-        'Not sent: onyx-1 rejected the transaction.',
+        'Not sent. onyx-1 rejected it. Try again.',
   RpcRequestException() =>
-    'Not sent: could not reach onyx-1. Check your connection and try '
-        'again.',
-  _ => 'Not sent: something went wrong. Try again.',
+    'Not sent. Could not reach onyx-1. Check your connection.',
+  _ => 'Not sent. Something went wrong. Try again.',
 };
 
-const _noVaultMessage =
-    'Not sent: you have no vault yet. Swipe to it on the home screen to open '
-    'one.';
+const _noVaultMessage = 'You have no vault yet. Open one from the home screen.';
+
+String _describeExceededLimit(_DailyLimitExceededException exception) {
+  final _DailyLimitExceededException(
+    :dailyLimitInUgnot,
+    :remainingDailyLimitInUgnot,
+  ) = exception;
+  final dailyLimit = '${formatUgnotAsGnot(dailyLimitInUgnot)} GNOT';
+  if (remainingDailyLimitInUgnot == 0) {
+    return 'You have used your daily limit of $dailyLimit. Ask your guardian '
+        'to approve this transfer?';
+  }
+  if (remainingDailyLimitInUgnot == dailyLimitInUgnot) {
+    return 'You cannot send past your daily limit of $dailyLimit. Ask your '
+        'guardian for a larger transfer?';
+  }
+  return 'You have ${formatUgnotAsGnot(remainingDailyLimitInUgnot)} GNOT left '
+      'of your daily limit of $dailyLimit. Ask your guardian for a larger '
+      'transfer?';
+}
 
 String? _describeVaultRefusal({
   required bool isRealmPanic,
@@ -306,10 +314,9 @@ String? _describeVaultRefusal({
   if (!isRealmPanic) return null;
   return switch (readVaultRefusal(reason)) {
     VaultRefusal.dailyLimitExceeded =>
-      "Not sent: this is more than your vault's daily limit has left. "
-          '$_rollingWindowExplanation',
+      'Not sent. This goes past your daily limit. Send a smaller amount.',
     VaultRefusal.vaultNotFound => _noVaultMessage,
-    _ => 'Not sent: your vault refused this send.',
+    _ => 'Not sent. Your vault refused it.',
   };
 }
 
@@ -324,8 +331,12 @@ class _VaultBalanceExceededException implements Exception {
 }
 
 class _DailyLimitExceededException implements Exception {
-  const _DailyLimitExceededException(this.remainingDailyLimitInUgnot);
+  const _DailyLimitExceededException({
+    required this.dailyLimitInUgnot,
+    required this.remainingDailyLimitInUgnot,
+  });
 
+  final int dailyLimitInUgnot;
   final int remainingDailyLimitInUgnot;
 }
 

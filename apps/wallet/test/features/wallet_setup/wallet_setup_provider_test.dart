@@ -148,7 +148,7 @@ void main() {
 
     expect(
       (readSetup() as WalletMissing).creationErrorMessage,
-      contains('biometrics'),
+      contains('cancelled'),
     );
     expect(seedStore.storedSeed, isNull);
     expect(publicKeyStorage.savedPublicKey, isNull);
@@ -195,7 +195,7 @@ void main() {
     test('can be tried again once the prompt is cancelled', () async {
       seedStore.nextPromptFailure = const BiometricCancelledException();
       await walletSetup.restoreWallet(backupFile, 'TEST ONLY pässword');
-      expect(readRestoreError(), contains('biometrics'));
+      expect(readRestoreError(), contains('cancelled'));
       expect(backupRecordStorage.backedUpAddress, isNull);
 
       await walletSetup.restoreWallet(backupFile, 'TEST ONLY pässword');
