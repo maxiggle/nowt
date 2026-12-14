@@ -6,14 +6,12 @@ class BackupPasswordField extends StatefulWidget {
     required this.controller,
     required this.label,
     this.helperText,
-    this.errorText,
     super.key,
   });
 
   final TextEditingController controller;
   final String label;
   final String? helperText;
-  final String? errorText;
 
   @override
   State<BackupPasswordField> createState() => _BackupPasswordFieldState();
@@ -39,8 +37,6 @@ class _BackupPasswordFieldState extends State<BackupPasswordField> {
       labelText: widget.label,
       helperText: widget.helperText,
       helperMaxLines: 3,
-      errorText: widget.errorText,
-      errorMaxLines: 4,
       suffixIcon: IconButton(
         tooltip: _isHidden ? 'Show password' : 'Hide password',
         onPressed: () => setState(() => _isHidden = !_isHidden),

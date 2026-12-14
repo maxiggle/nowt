@@ -214,7 +214,7 @@ void main() {
     await answer.approveAndSubmit();
 
     expect(
-      readReview(approval).errorMessage,
+      readReview(approval).unconfirmedMessage,
       allOf(contains('may have gone through'), contains('AB01')),
     );
   });

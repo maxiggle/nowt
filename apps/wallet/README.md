@@ -96,7 +96,8 @@ the card at the top of the home screen, or by tapping the arrow on its edge:
    preview, and before any signature, the app checks, in order: the node
    serves onyx-1; the wallet has an account; for the vault, that it is open
    and that the amount is within its daily limit and its balance; and that
-   the wallet holds all it has to pay. Each error names the amounts. The app
+   the wallet holds all it has to pay. Each error names the amounts in a
+   toast that goes away by itself. The app
    refuses to send to the vault realm's own address, where GNOT would belong
    to no vault and be lost. The preview lists the recipient, sender, amount,
    network fee, storage deposit, the most the wallet pays in total, the

@@ -49,7 +49,8 @@ class TransactionStep extends StatelessWidget {
   );
 }
 
-/// Why a transaction did not go ahead, or nothing without a [message].
+/// What the user has to read before going on, or nothing without a
+/// [message]. An error they can simply retry is a toast instead.
 class TransactionErrorMessage extends StatelessWidget {
   const TransactionErrorMessage(this.message, {super.key});
 

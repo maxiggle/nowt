@@ -10,6 +10,7 @@ import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/features/wallet_setup/view/wallet_import_screen.dart';
 import 'package:wallet/features/wallet_setup/widgets/launch_intro.dart';
 import 'package:wallet/features/wallet_setup/widgets/onboarding_pages.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 import 'package:wallet/shared/widgets/gnowt_mark.dart';
 
 /// Introduces nowt and creates a wallet in one tap, or unlocks the wallet
@@ -79,10 +80,10 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
       ),
       child: SafeArea(
         child: switch (ref.watch(walletSetupProvider)) {
-          WalletMissing(:final creationErrorMessage) => _buildOnboarding(
-            creationErrorMessage,
+          WalletMissing(:final lostWalletMessage) => _buildOnboarding(
+            lostWalletMessage,
           ),
-          WalletLocked(:final errorMessage) => _buildUnlocking(errorMessage),
+          WalletLocked() => _buildUnlocking(),
           WalletPreparing(:final progress) => _buildProgress(progress),
           // The app shows another screen in these.
           WalletLoading() || WalletReady() => const SizedBox.shrink(),
@@ -91,7 +92,7 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
     ),
   );
 
-  Widget _buildOnboarding(String? creationErrorMessage) => Column(
+  Widget _buildOnboarding(String? lostWalletMessage) => Column(
     children: [
       const Expanded(child: OnboardingPages()),
       _ActionArea(
@@ -105,10 +106,10 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
               color: HomeColors.softViolet,
             ),
           ),
-          _ErrorMessage(creationErrorMessage),
+          _LostWalletMessage(lostWalletMessage),
           _PrimaryButton(
             label: 'Create wallet',
-            onPressed: _walletSetup.createWallet,
+            onPressed: () => _attempt(_walletSetup.createWallet),
           ),
           _SecondaryButton(
             label: 'I already have a wallet',
@@ -123,7 +124,7 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
     ],
   );
 
-  Widget _buildUnlocking(String? errorMessage) => Column(
+  Widget _buildUnlocking() => Column(
     children: [
       Expanded(
         child: Center(
@@ -154,10 +155,9 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
       ),
       _ActionArea(
         children: [
-          _ErrorMessage(errorMessage),
           _PrimaryButton(
             label: 'Unlock wallet',
-            onPressed: _walletSetup.unlockWallet,
+            onPressed: () => _attempt(_walletSetup.unlockWallet),
           ),
           _SecondaryButton(
             label: 'Delete it and start over',
@@ -167,6 +167,17 @@ class _WalletWelcomeScreenState extends ConsumerState<WalletWelcomeScreen>
       ),
     ],
   );
+
+  Future<void> _attempt(Future<void> Function() attempt) =>
+      attemptWithErrorToast(
+        context,
+        attempt,
+        readErrorMessage: () => switch (ref.read(walletSetupProvider)) {
+          WalletMissing(:final creationErrorMessage) => creationErrorMessage,
+          WalletLocked(:final errorMessage) => errorMessage,
+          _ => null,
+        },
+      );
 
   Widget _buildProgress(String progress) => Center(
     child: Column(
@@ -244,8 +255,8 @@ class _MarkBadge extends StatelessWidget {
   );
 }
 
-class _ErrorMessage extends StatelessWidget {
-  const _ErrorMessage(this.message);
+class _LostWalletMessage extends StatelessWidget {
+  const _LostWalletMessage(this.message);
 
   final String? message;
 
