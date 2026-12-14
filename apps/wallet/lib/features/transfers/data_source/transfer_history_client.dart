@@ -57,11 +57,9 @@ class TransferHistoryClient {
   /// Throws [IndexerException] if the indexer does not answer.
   Future<TransferHistory> fetchTransferHistory(String address) async {
     try {
-      final transactions =
-          (await _queryIndexer(_transfersQuery, {
-                'address': address,
-              }))['getTransactions']!
-              as List<Object?>;
+      final answer = await _queryIndexer(_transfersQuery, {'address': address});
+      // The indexer answers null, not an empty list, when nothing matches.
+      final transactions = answer['getTransactions'] as List<Object?>? ?? [];
       final movementsByHeight = [
         for (final transaction in transactions.cast<Map<String, Object?>>())
           (
