@@ -48,10 +48,10 @@ class GuardedVaultClient {
       httpClient: _httpClient,
       variables: {'guardianAddress': guardianAddress},
     );
+    // The indexer answers null, not an empty list, when nothing matches.
+    final transactions = answer['getTransactions'] as List<Object?>? ?? [];
     return {
-      for (final transaction
-          in (answer['getTransactions']! as List<Object?>)
-              .cast<Map<String, Object?>>())
+      for (final transaction in transactions.cast<Map<String, Object?>>())
         for (final message
             in (transaction['messages']! as List<Object?>)
                 .cast<Map<String, Object?>>())

@@ -110,6 +110,18 @@ void main() {
       'coins': coins,
     };
 
+    test('is empty when the indexer has no match', () async {
+      final history = await TransferHistoryClient(
+        Uri.parse('http://fake-indexer'),
+        httpClient: MockClient(
+          (_) async => http.Response('{"data":{"getTransactions":null}}', 200),
+        ),
+      ).fetchTransferHistory(wallet);
+
+      expect(history.walletTransfers, isEmpty);
+      expect(history.vaultTransfers, isEmpty);
+    });
+
     test('reads direct transfers both ways with their block time', () async {
       final history = await fetchHistoryFrom([
         (

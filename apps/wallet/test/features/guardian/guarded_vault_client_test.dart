@@ -36,6 +36,17 @@ void main() {
     expect(sentVariables, {'guardianAddress': _guardianAddress});
   });
 
+  test('finds no owners when the indexer has no match', () async {
+    final client = GuardedVaultClient(
+      Uri.parse('http://fake-indexer'),
+      httpClient: MockClient(
+        (_) async => http.Response('{"data":{"getTransactions":null}}', 200),
+      ),
+    );
+
+    expect(await client.fetchGuardedVaultOwners(_guardianAddress), isEmpty);
+  });
+
   test('reports an indexer that fails', () {
     final client = GuardedVaultClient(
       Uri.parse('http://fake-indexer'),
