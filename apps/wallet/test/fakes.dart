@@ -314,6 +314,7 @@ class FakeGnoRpcClient implements GnoRpcClient {
     return [
       '# Vault of $path',
       '| Guardian | ${guardianship.guardianAddress} |',
+      '| Daily limit | ${guardianship.dailyLimitInUgnot} ugnot |',
       for (final PendingVaultWithdrawal(
             :id,
             :recipientAddress,

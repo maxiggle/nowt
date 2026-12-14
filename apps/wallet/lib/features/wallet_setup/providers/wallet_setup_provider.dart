@@ -113,7 +113,7 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
     } on InvalidBackupFileException {
       errorMessage = invalidBackupFileMessage;
     } on WrongBackupPasswordException {
-      errorMessage = 'This password does not open the backup.';
+      errorMessage = 'Wrong password for this backup. Try again.';
     }
     if (errorMessage != null) {
       state = WalletMissing(restoreErrorMessage: errorMessage);
@@ -134,7 +134,7 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
       state = WalletReady(publicKey);
     } on BiometricCancelledException {
       state = const WalletLocked(
-        errorMessage: 'Approve with biometrics to unlock your wallet.',
+        errorMessage: 'Wallet not unlocked. The approval was cancelled.',
       );
     } on BiometricUnavailableException {
       state = const WalletLocked(errorMessage: biometricsMissingMessage);
@@ -181,7 +181,7 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
       state = wallet;
       return null;
     } on BiometricCancelledException {
-      return 'Approve with biometrics to protect your wallet.';
+      return 'Wallet not saved. The approval was cancelled.';
     } on BiometricUnavailableException {
       return biometricsMissingMessage;
     } finally {

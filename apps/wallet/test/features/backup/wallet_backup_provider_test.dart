@@ -76,16 +76,20 @@ void main() {
     expect(seedStore.promptReasons, isEmpty);
   });
 
-  for (final (problem, failure) in [
-    ('a cancelled prompt', const BiometricCancelledException()),
-    ('a seed that can no longer be unlocked', const SeedInvalidatedException()),
+  for (final (problem, failure, explanation) in [
+    ('a cancelled prompt', const BiometricCancelledException(), 'cancelled'),
+    (
+      'a seed that can no longer be unlocked',
+      const SeedInvalidatedException(),
+      'biometrics changed',
+    ),
   ]) {
     test('$problem saves nothing', () async {
       seedStore.nextPromptFailure = failure;
 
       await backUpWallet();
 
-      expect(readError(), contains('biometrics'));
+      expect(readError(), contains(explanation));
       expect(filePicker.backupFile, isNull);
       expect(recordStorage.backedUpAddress, isNull);
     });

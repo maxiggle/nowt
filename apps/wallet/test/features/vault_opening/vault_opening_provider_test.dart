@@ -81,8 +81,8 @@ void main() {
   for (final (guardianAddress, problem) in [
     ('', "guardian's g1 address"),
     ('g1us8428u2a5satrlxzagqqa5m6vmuze025anjlk', 'typos'),
-    (testAddress, 'your own address'),
-    (Env.vaultRealmAddress, 'cannot approve'),
+    (testAddress, 'your own guardian'),
+    (Env.vaultRealmAddress, 'cannot guard itself'),
   ]) {
     test('refuses "$guardianAddress" as a guardian', () async {
       await vaultOpening.reviewVault('10', guardianAddress: guardianAddress);
@@ -108,7 +108,7 @@ void main() {
 
     await vaultOpening.reviewVault('10', guardianAddress: _guardianAddress);
 
-    expect(readLimitError(), contains('0.000078 GNOT short'));
+    expect(readLimitError(), contains('need 0.000078 GNOT more'));
   });
 
   test('points an address with no account to the faucet', () async {
