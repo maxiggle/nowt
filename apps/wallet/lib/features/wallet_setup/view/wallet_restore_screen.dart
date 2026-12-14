@@ -7,6 +7,7 @@ import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/services/wallet_backup_encryption.dart';
 import 'package:wallet/shared/utilities/cloud_storage_name.dart';
 import 'package:wallet/shared/widgets/backup_password_field.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 
 /// Opens a backup file with its password and keeps the wallet in it.
 class WalletRestoreScreen extends ConsumerStatefulWidget {
@@ -20,7 +21,6 @@ class WalletRestoreScreen extends ConsumerStatefulWidget {
 class _WalletRestoreScreenState extends ConsumerState<WalletRestoreScreen> {
   final _passwordController = TextEditingController();
   Uint8List? _backupFile;
-  String? _pickErrorMessage;
 
   @override
   void dispose() {
@@ -40,9 +40,7 @@ class _WalletRestoreScreenState extends ConsumerState<WalletRestoreScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: switch (ref.watch(walletSetupProvider)) {
-          WalletMissing(:final restoreErrorMessage) => _buildForm(
-            restoreErrorMessage,
-          ),
+          WalletMissing() => _buildForm(),
           WalletPreparing(:final progress) => [
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 16),
@@ -55,7 +53,7 @@ class _WalletRestoreScreenState extends ConsumerState<WalletRestoreScreen> {
     );
   }
 
-  List<Widget> _buildForm(String? restoreErrorMessage) {
+  List<Widget> _buildForm() {
     final backupFile = _backupFile;
     return [
       Text(
@@ -70,45 +68,45 @@ class _WalletRestoreScreenState extends ConsumerState<WalletRestoreScreen> {
           backupFile == null ? 'Choose backup file' : 'Choose another file',
         ),
       ),
-      if (_pickErrorMessage case final message?) ...[
-        const SizedBox(height: 8),
-        Text(
-          message,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      ],
       if (backupFile != null) ...[
         const SizedBox(height: 16),
         BackupPasswordField(
           controller: _passwordController,
           label: 'Backup password',
-          errorText: restoreErrorMessage,
         ),
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: () => ref
-              .read(walletSetupProvider.notifier)
-              .restoreWallet(backupFile, _passwordController.text),
+          onPressed: () => _restoreWallet(backupFile),
           child: const Text('Restore'),
         ),
       ],
     ];
   }
 
+  Future<void> _restoreWallet(Uint8List backupFile) => attemptWithErrorToast(
+    context,
+    () => ref
+        .read(walletSetupProvider.notifier)
+        .restoreWallet(backupFile, _passwordController.text),
+    readErrorMessage: () => switch (ref.read(walletSetupProvider)) {
+      WalletMissing(:final restoreErrorMessage) => restoreErrorMessage,
+      _ => null,
+    },
+  );
+
   Future<void> _pickBackup() async {
     String? errorMessage;
-    Uint8List? pickedFile;
-    try {
-      pickedFile = await ref.read(backupFilePickerProvider).pickBackup();
-    } on InvalidBackupFileException {
-      errorMessage = invalidBackupFileMessage;
-    } on PlatformException {
-      errorMessage = 'That file could not be opened. Try again.';
-    }
-    if (!mounted) return;
-    setState(() {
-      _backupFile = pickedFile ?? _backupFile;
-      _pickErrorMessage = errorMessage;
-    });
+    await attemptWithErrorToast(context, () async {
+      try {
+        final pickedFile = await ref
+            .read(backupFilePickerProvider)
+            .pickBackup();
+        if (mounted) setState(() => _backupFile = pickedFile ?? _backupFile);
+      } on InvalidBackupFileException {
+        errorMessage = invalidBackupFileMessage;
+      } on PlatformException {
+        errorMessage = 'That file could not be opened. Try again.';
+      }
+    }, readErrorMessage: () => errorMessage);
   }
 }

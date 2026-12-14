@@ -464,7 +464,15 @@ void main() {
       await tester.enterText(find.byType(TextField).last, '4');
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining('past your daily limit of 2 GNOT'),
+        ),
+        findsOneWidget,
+      );
 
+      // The toast leaves the button it points to free.
       await tester.tap(find.text('Ask your guardian'));
       await tester.pumpAndSettle();
       expect(find.text('You ask to send'), findsOneWidget);
@@ -728,6 +736,49 @@ void main() {
     expect(find.text('Approve and send').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('each failed review shows its error again as a toast', (
+    tester,
+  ) async {
+    await pumpHomeScreen(tester);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    final toast = find.widgetWithText(
+      SnackBar,
+      'Enter a valid g1 address. Check it for typos.',
+    );
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+      expect(toast, findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(toast, findsNothing);
+    }
+  });
+
+  testWidgets('a send that may have gone through stays on screen', (
+    tester,
+  ) async {
+    rpcClient.isConfirmationSlow = true;
+    await pumpHomeScreen(tester);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, _recipientAddress);
+    await tester.enterText(find.byType(TextField).last, '2');
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Approve and send'));
+    await tester.tap(find.text('Approve and send'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('look up transaction AB01'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('a cancelled approval says so and can be retried', (
     tester,
   ) async {
@@ -751,10 +802,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('approval was cancelled'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
     await scrollTo(tester, find.text('Approve and send'));
     await tester.tap(find.text('Approve and send'));
     await tester.pumpAndSettle();
     expect(find.text('Sent'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('scanning without camera access says what to do', (tester) async {

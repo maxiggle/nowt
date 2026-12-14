@@ -9,6 +9,7 @@ import 'package:wallet/features/vault_opening/providers/vault_opening_state.dart
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/shared/widgets/address_field.dart';
 import 'package:wallet/shared/widgets/copyable_address.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 import 'package:wallet/shared/widgets/primary_button.dart';
 import 'package:wallet/shared/widgets/transaction_receipt.dart';
 import 'package:wallet/shared/widgets/transaction_step.dart';
@@ -52,7 +53,6 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
   Widget _buildLimitForm(VaultLimitChoosing choosing) => TransactionStep(
     title: 'Open a vault',
     actions: [
-      TransactionErrorMessage(choosing.errorMessage),
       if (choosing.isShortOfFunds)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
@@ -80,14 +80,23 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
     ],
   );
 
-  Future<void> _reviewVault() {
-    // The keyboard would cover an error.
-    FocusManager.instance.primaryFocus?.unfocus();
-    return _vaultOpening.reviewVault(
+  Future<void> _reviewVault() => _attempt(
+    () => _vaultOpening.reviewVault(
       _limitController.text,
       guardianAddress: _guardianAddressController.text,
-    );
-  }
+    ),
+  );
+
+  Future<void> _attempt(Future<void> Function() attempt) =>
+      attemptWithErrorToast(
+        context,
+        attempt,
+        readErrorMessage: () => switch (ref.read(vaultOpeningProvider)) {
+          VaultLimitChoosing(:final errorMessage) ||
+          VaultReviewing(:final errorMessage) => errorMessage,
+          VaultOpened() => null,
+        },
+      );
 
   // Everything the signature commits to that the user can judge, shown
   // before the biometric prompt: no blind signing.
@@ -96,10 +105,11 @@ class _VaultOpeningScreenState extends ConsumerState<VaultOpeningScreen> {
     return TransactionStep(
       title: 'Check before approving',
       actions: [
-        TransactionErrorMessage(reviewing.errorMessage),
         PrimaryButton(
           label: isOpening ? 'Opening…' : 'Approve and open',
-          onPressed: isOpening ? null : _vaultOpening.approveAndOpen,
+          onPressed: isOpening
+              ? null
+              : () => _attempt(_vaultOpening.approveAndOpen),
         ),
         TextButton(
           style: TextButton.styleFrom(

@@ -5,6 +5,7 @@ import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
 import 'package:wallet/shared/utilities/cloud_storage_name.dart';
 import 'package:wallet/shared/widgets/backup_password_field.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 import 'package:wallet/shared/widgets/primary_button.dart';
 
 /// Takes a password, then saves the wallet locked with it as a file.
@@ -37,7 +38,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: switch (ref.watch(walletBackupProvider)) {
-          BackupNotSaved(:final errorMessage) => _buildForm(errorMessage),
+          BackupNotSaved() => _buildForm(),
           BackupInProgress(:final progress) => [
             const SizedBox(height: 48),
             const Center(child: CircularProgressIndicator(color: Colors.black)),
@@ -54,7 +55,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     ),
   );
 
-  List<Widget> _buildForm(String? errorMessage) => [
+  List<Widget> _buildForm() => [
     Text(
       'Your wallet is saved as a file that only your password opens. Keep it '
       'in $cloudStorageName, so you can get your wallet back without this '
@@ -71,7 +72,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     BackupPasswordField(
       controller: _confirmationController,
       label: 'Repeat the password',
-      errorText: errorMessage,
     ),
     const SizedBox(height: 16),
     Text(
@@ -82,14 +82,23 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     const SizedBox(height: 20),
     PrimaryButton(
       label: 'Back up',
-      onPressed: () => ref
-          .read(walletBackupProvider.notifier)
-          .backUpWallet(
-            _passwordController.text,
-            passwordConfirmation: _confirmationController.text,
-          ),
+      onPressed: _backUpWallet,
     ),
   ];
+
+  Future<void> _backUpWallet() => attemptWithErrorToast(
+    context,
+    () => ref
+        .read(walletBackupProvider.notifier)
+        .backUpWallet(
+          _passwordController.text,
+          passwordConfirmation: _confirmationController.text,
+        ),
+    readErrorMessage: () => switch (ref.read(walletBackupProvider)) {
+      BackupNotSaved(:final errorMessage) => errorMessage,
+      _ => null,
+    },
+  );
 
   List<Widget> _buildConfirmation() => [
     const SizedBox(height: 24),

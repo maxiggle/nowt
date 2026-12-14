@@ -81,6 +81,16 @@ class RequestAnswerNotifier extends Notifier<RequestAnswerState> {
           await _waitForConfirmation(transactionHash),
         ),
       );
+    } on _UnconfirmedAnswerException catch (exception) {
+      _showIfOpen(
+        RequestReviewing(
+          pendingAnswer,
+          unconfirmedMessage:
+              'This may have gone through, but onyx-1 has not confirmed it. '
+              'Before trying again, look up transaction '
+              '${encodeHexUppercase(exception.transactionHash)}.',
+        ),
+      );
     } on Exception catch (exception) {
       _showIfOpen(
         RequestReviewing(
@@ -198,10 +208,6 @@ String _describeAnswerFailure(Exception exception) => switch (exception) {
     VaultRefusal.insufficientBalance => _vaultTooLowMessage,
     _ => 'Nothing was sent. onyx-1 refused it. Try again in a minute.',
   },
-  _UnconfirmedAnswerException(:final transactionHash) =>
-    'This may have gone through, but onyx-1 has not confirmed it. Before '
-        'trying again, look up transaction '
-        '${encodeHexUppercase(transactionHash)}.',
   RpcRequestException() => 'Could not reach onyx-1. Check your connection.',
   _ => 'Something went wrong. Try again.',
 };

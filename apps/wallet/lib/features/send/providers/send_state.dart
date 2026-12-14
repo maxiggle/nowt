@@ -27,11 +27,15 @@ class SendReviewing extends SendState {
     this.pendingSend, {
     this.isSending = false,
     this.errorMessage,
+    this.unconfirmedMessage,
   });
 
   final PendingSend pendingSend;
   final bool isSending;
   final String? errorMessage;
+
+  /// Names the transaction to look up when it may have gone through.
+  final String? unconfirmedMessage;
 }
 
 class SendConfirmed extends SendState {

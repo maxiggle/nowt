@@ -5,6 +5,7 @@ import 'package:wallet/core/theme/home_colors.dart';
 import 'package:wallet/features/backup/providers/wallet_backup_provider.dart';
 import 'package:wallet/features/backup/widgets/backup_card.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 
 /// Says what deleting the wallet costs, and deletes it only once the user
 /// has agreed to that.
@@ -19,7 +20,6 @@ class WalletDeletionScreen extends ConsumerStatefulWidget {
 class _WalletDeletionScreenState extends ConsumerState<WalletDeletionScreen> {
   bool _hasAgreed = false;
   bool _isDeleting = false;
-  String? _errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -53,16 +53,6 @@ class _WalletDeletionScreenState extends ConsumerState<WalletDeletionScreen> {
             const SizedBox(height: 16),
             _buildAgreement(isBackedUp: isBackedUp),
             const SizedBox(height: 16),
-            if (_errorMessage case final errorMessage?) ...[
-              Text(
-                errorMessage,
-                style: AppTextStyles.baseMedium(
-                  context,
-                  color: HomeColors.danger,
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
             _buildDeleteButton(),
           ],
         ),
@@ -103,10 +93,7 @@ class _WalletDeletionScreenState extends ConsumerState<WalletDeletionScreen> {
   );
 
   Future<void> _deleteWallet() async {
-    setState(() {
-      _isDeleting = true;
-      _errorMessage = null;
-    });
+    setState(() => _isDeleting = true);
     try {
       await ref.read(walletSetupProvider.notifier).removeWallet();
       // The first screen is now the one that sets up a wallet.
@@ -114,10 +101,8 @@ class _WalletDeletionScreenState extends ConsumerState<WalletDeletionScreen> {
     } on Exception catch (exception) {
       debugPrint('Could not delete the wallet: $exception');
       if (!mounted) return;
-      setState(() {
-        _isDeleting = false;
-        _errorMessage = 'The wallet could not be deleted. Try again.';
-      });
+      setState(() => _isDeleting = false);
+      showErrorToast(context, 'The wallet could not be deleted. Try again.');
     }
   }
 }

@@ -32,11 +32,15 @@ class RequestReviewing extends RequestAnswerState {
     this.pendingAnswer, {
     this.isSubmitting = false,
     this.errorMessage,
+    this.unconfirmedMessage,
   });
 
   final PendingAnswer pendingAnswer;
   final bool isSubmitting;
   final String? errorMessage;
+
+  /// Names the transaction to look up when it may have gone through.
+  final String? unconfirmedMessage;
 }
 
 class RequestAnswered extends RequestAnswerState {

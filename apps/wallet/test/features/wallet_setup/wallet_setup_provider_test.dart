@@ -242,7 +242,7 @@ void main() {
       seedStore.nextPromptFailure = const SeedInvalidatedException();
       await walletSetup.unlockWallet();
       expect(
-        (readSetup() as WalletMissing).creationErrorMessage,
+        (readSetup() as WalletMissing).lostWalletMessage,
         contains('biometrics changed'),
       );
 

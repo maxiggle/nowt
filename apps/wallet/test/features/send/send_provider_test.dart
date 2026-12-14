@@ -487,7 +487,7 @@ void main() {
       await sendNotifier.approveAndSend();
 
       expect(rpcClient.submittedTransactions, hasLength(1));
-      expect(readReviewing().errorMessage, contains('AB01'));
+      expect(readReviewing().unconfirmedMessage, contains('AB01'));
     },
   );
 
@@ -518,13 +518,13 @@ void main() {
 
       await sendNotifier.approveAndSend();
 
-      expect(readReviewing().errorMessage, isNot(contains('Not sent')));
+      expect(readReviewing().errorMessage, isNull);
       expect(
-        readReviewing().errorMessage,
+        readReviewing().unconfirmedMessage,
         contains('may have gone through'),
       );
       expect(
-        readReviewing().errorMessage,
+        readReviewing().unconfirmedMessage,
         contains(
           encodeHexUppercase(
             computeTransactionHash(rpcClient.submittedTransactions.single),
@@ -539,10 +539,10 @@ void main() {
       await sendNotifier.approveAndSend();
 
       expect(
-        readReviewing().errorMessage,
+        readReviewing().unconfirmedMessage,
         contains('may have gone through'),
       );
-      expect(readReviewing().errorMessage, contains('AB01'));
+      expect(readReviewing().unconfirmedMessage, contains('AB01'));
     });
   });
 }

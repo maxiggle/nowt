@@ -139,7 +139,7 @@ class WalletSetupNotifier extends Notifier<WalletSetupState> {
     } on BiometricUnavailableException {
       state = const WalletLocked(errorMessage: biometricsMissingMessage);
     } on SeedInvalidatedException {
-      state = const WalletMissing(creationErrorMessage: seedInvalidatedMessage);
+      state = const WalletMissing(lostWalletMessage: seedInvalidatedMessage);
     }
   }
 

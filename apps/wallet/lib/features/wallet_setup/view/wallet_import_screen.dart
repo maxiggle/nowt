@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_state.dart';
 import 'package:wallet/features/wallet_setup/view/wallet_restore_screen.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 
 class WalletImportScreen extends ConsumerStatefulWidget {
   const WalletImportScreen({super.key});
@@ -36,9 +37,7 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: switch (ref.watch(walletSetupProvider)) {
-          WalletMissing(:final importErrorMessage) => _buildRecoveryPhraseForm(
-            importErrorMessage,
-          ),
+          WalletMissing() => _buildRecoveryPhraseForm(),
           WalletPreparing(:final progress) => [
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 16),
@@ -51,7 +50,7 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
     );
   }
 
-  List<Widget> _buildRecoveryPhraseForm(String? importErrorMessage) => [
+  List<Widget> _buildRecoveryPhraseForm() => [
     const Text(
       'Enter your recovery phrase. Its seed is stored encrypted by '
       "this phone's secure hardware and unlocked with biometrics for "
@@ -66,17 +65,14 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
       enableSuggestions: false,
       // Keeps the keyboard from learning the words.
       enableIMEPersonalizedLearning: false,
-      decoration: InputDecoration(
-        border: const OutlineInputBorder(),
+      decoration: const InputDecoration(
+        border: OutlineInputBorder(),
         labelText: 'Recovery phrase',
-        errorText: importErrorMessage,
-        errorMaxLines: 3,
       ),
     ),
     const SizedBox(height: 16),
     FilledButton(
-      onPressed: () =>
-          _walletSetup.importWallet(_recoveryPhraseController.text),
+      onPressed: _importWallet,
       child: const Text('Import'),
     ),
     const SizedBox(height: 32),
@@ -89,4 +85,13 @@ class _WalletImportScreenState extends ConsumerState<WalletImportScreen> {
       child: const Text('Restore from a backup'),
     ),
   ];
+
+  Future<void> _importWallet() => attemptWithErrorToast(
+    context,
+    () => _walletSetup.importWallet(_recoveryPhraseController.text),
+    readErrorMessage: () => switch (ref.read(walletSetupProvider)) {
+      WalletMissing(:final importErrorMessage) => importErrorMessage,
+      _ => null,
+    },
+  );
 }

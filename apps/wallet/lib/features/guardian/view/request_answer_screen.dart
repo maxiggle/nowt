@@ -9,6 +9,7 @@ import 'package:wallet/features/guardian/providers/request_answer_provider.dart'
 import 'package:wallet/features/guardian/providers/request_answer_state.dart';
 import 'package:wallet/features/transfers/widgets/transfer_row.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 import 'package:wallet/shared/widgets/primary_button.dart';
 import 'package:wallet/shared/widgets/transaction_receipt.dart';
 import 'package:wallet/shared/widgets/transaction_step.dart';
@@ -45,7 +46,18 @@ class RequestAnswerScreen extends ConsumerWidget {
         ],
         children: [TransactionErrorMessage(errorMessage)],
       ),
-      final RequestReviewing reviewing => _buildPreview(reviewing, notifier),
+      final RequestReviewing reviewing => _buildPreview(
+        reviewing,
+        onApprove: () => attemptWithErrorToast(
+          context,
+          notifier.approveAndSubmit,
+          readErrorMessage: () =>
+              switch (ref.read(requestAnswerProvider(answeredRequest))) {
+                RequestReviewing(:final errorMessage) => errorMessage,
+                _ => null,
+              },
+        ),
+      ),
       final RequestAnswered answered => _buildConfirmation(context, answered),
     };
   }
@@ -53,15 +65,15 @@ class RequestAnswerScreen extends ConsumerWidget {
   // Everything the signature commits to that the user can judge, shown
   // before the biometric prompt: no blind signing.
   Widget _buildPreview(
-    RequestReviewing reviewing,
-    RequestAnswerNotifier notifier,
-  ) {
+    RequestReviewing reviewing, {
+    required VoidCallback onApprove,
+  }) {
     final RequestReviewing(:pendingAnswer, :isSubmitting) = reviewing;
     final PendingAnswer(:request, :fee) = pendingAnswer;
     return TransactionStep(
       title: _isApproval ? 'Check before approving' : 'Cancel this request?',
       actions: [
-        TransactionErrorMessage(reviewing.errorMessage),
+        TransactionErrorMessage(reviewing.unconfirmedMessage),
         PrimaryButton(
           label: switch ((_isApproval, isSubmitting)) {
             (true, true) => 'Approving…',
@@ -69,7 +81,7 @@ class RequestAnswerScreen extends ConsumerWidget {
             (false, true) => 'Cancelling…',
             (false, false) => 'Cancel request',
           },
-          onPressed: isSubmitting ? null : notifier.approveAndSubmit,
+          onPressed: isSubmitting ? null : onApprove,
         ),
       ],
       children: [

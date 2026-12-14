@@ -113,6 +113,16 @@ class SendNotifier extends Notifier<SendState> {
       _showIfOpen(
         SendConfirmed(send, await _waitForConfirmation(transactionHash)),
       );
+    } on _UnconfirmedSendException catch (exception) {
+      _showIfOpen(
+        SendReviewing(
+          send,
+          unconfirmedMessage:
+              'This may have gone through, but onyx-1 has not confirmed it. '
+              'Before trying again, look up transaction '
+              '${encodeHexUppercase(exception.transactionHash)}.',
+        ),
+      );
     } on Exception catch (exception) {
       _showIfOpen(
         SendReviewing(send, errorMessage: _describeSendFailure(exception)),
@@ -272,10 +282,6 @@ String _describeSendFailure(Exception exception) => switch (exception) {
   TransactionSimulationFailedException(:final isRealmPanic, :final reason) =>
     _describeVaultRefusal(isRealmPanic: isRealmPanic, reason: reason) ??
         'This send would fail. Check the address and the amount.',
-  _UnconfirmedSendException(:final transactionHash) =>
-    'This may have gone through, but onyx-1 has not confirmed it. '
-        'Before trying again, look up transaction '
-        '${encodeHexUppercase(transactionHash)}.',
   // The limit can shrink between the preview and the approval, such as
   // after a send from another phone.
   TransactionRejectedException(:final isRealmPanic, :final reason) =>

@@ -18,11 +18,15 @@ class WalletMissing extends WalletSetupState {
     this.creationErrorMessage,
     this.importErrorMessage,
     this.restoreErrorMessage,
+    this.lostWalletMessage,
   });
 
   final String? creationErrorMessage;
   final String? importErrorMessage;
   final String? restoreErrorMessage;
+
+  /// How to get back the wallet this phone can no longer unlock.
+  final String? lostWalletMessage;
 }
 
 /// The phone holds a wallet's seed but not its public key, as on an iPhone

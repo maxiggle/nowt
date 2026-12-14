@@ -10,6 +10,7 @@ import 'package:wallet/features/send/providers/send_state.dart';
 import 'package:wallet/features/wallet_setup/providers/wallet_setup_provider.dart';
 import 'package:wallet/shared/utilities/hex_encoding.dart';
 import 'package:wallet/shared/widgets/address_field.dart';
+import 'package:wallet/shared/widgets/error_toast.dart';
 import 'package:wallet/shared/widgets/field_card.dart';
 import 'package:wallet/shared/widgets/primary_button.dart';
 import 'package:wallet/shared/widgets/transaction_receipt.dart';
@@ -66,7 +67,6 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         SendRoute.walletToVault => 'Add to your vault',
       },
       actions: [
-        TransactionErrorMessage(editing.errorMessage),
         if (editing.canAskGuardian) ...[
           PrimaryButton(
             label: 'Ask your guardian',
@@ -157,15 +157,24 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         '${_formatGnot(vault.remainingDailyLimitInUgnot)} left to send today';
   }
 
-  Future<void> _reviewSend({bool mayAskGuardian = false}) {
-    // The keyboard would cover an error.
-    FocusManager.instance.primaryFocus?.unfocus();
-    return _sendNotifier.reviewSend(
+  Future<void> _reviewSend({bool mayAskGuardian = false}) => _attempt(
+    () => _sendNotifier.reviewSend(
       recipientAddress: _recipientAddressController.text,
       gnotAmountText: _gnotAmountController.text,
       mayAskGuardian: mayAskGuardian,
-    );
-  }
+    ),
+  );
+
+  Future<void> _attempt(Future<void> Function() attempt) =>
+      attemptWithErrorToast(
+        context,
+        attempt,
+        readErrorMessage: () => switch (ref.read(sendProvider(_route))) {
+          SendEditing(:final errorMessage) ||
+          SendReviewing(:final errorMessage) => errorMessage,
+          SendConfirmed() => null,
+        },
+      );
 
   // Everything the signature commits to that the user can judge, shown
   // before the biometric prompt: no blind signing.
@@ -175,7 +184,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     return TransactionStep(
       title: 'Check before approving',
       actions: [
-        TransactionErrorMessage(reviewing.errorMessage),
+        TransactionErrorMessage(reviewing.unconfirmedMessage),
         PrimaryButton(
           label: switch ((_route, isSending)) {
             (SendRoute.walletToVault, true) => 'Adding…',
@@ -185,7 +194,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             (_, true) => 'Sending…',
             (_, false) => 'Approve and send',
           },
-          onPressed: isSending ? null : _sendNotifier.approveAndSend,
+          onPressed: isSending
+              ? null
+              : () => _attempt(_sendNotifier.approveAndSend),
         ),
         TextButton(
           style: TextButton.styleFrom(
