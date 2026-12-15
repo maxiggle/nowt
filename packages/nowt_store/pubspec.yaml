@@ -1,7 +1,7 @@
 name: nowt_store
 description: >-
   Keeps a secret seed wrapped by the phone's secure hardware (Secure Enclave on iOS, Android Keystore on Android) and releases it only after a biometric approval.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/maxiggle/nowt/tree/main/packages/nowt_store
 issue_tracker: https://github.com/maxiggle/nowt/issues
 topics:
