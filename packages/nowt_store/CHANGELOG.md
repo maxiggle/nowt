@@ -3,6 +3,7 @@
 > Note: This release has breaking changes.
 
  - **DOCS**(repo): call the project nowt. ([a1795748](https://github.com/maxiggle/nowt/commit/a17957482678b0255772f7a548d7a8e98bf85c4f))
+ - **FIX**(gnowt-store): report a dismissed face id prompt as cancelled. ([045ce1db](https://github.com/maxiggle/nowt/commit/045ce1dbbb646e3cd68a30544f516761e59b8a6d))
  - **BREAKING** **REFACTOR**(repo): rename gnowt_store to nowt_store. ([602ca2d4](https://github.com/maxiggle/nowt/commit/602ca2d433a4dd9f6b9676efb0758ab7ffaf60e7))
 
 ## 0.1.0
