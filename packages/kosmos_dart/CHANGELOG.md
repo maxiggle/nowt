@@ -1,3 +1,12 @@
+## 0.2.0
+
+> Note: This release has breaking changes.
+
+ - **FEAT**(kosmos-dart): let a guardian approve vault withdrawals. ([a9cec9c0](https://github.com/maxiggle/nowt/commit/a9cec9c04d99672265af2c57864813c13dc354f9))
+ - **DOCS**(repo): call the project nowt. ([a1795748](https://github.com/maxiggle/nowt/commit/a17957482678b0255772f7a548d7a8e98bf85c4f))
+ - **BREAKING** **REFACTOR**(repo): rename gno_dart to kosmos_dart. ([5f3bb830](https://github.com/maxiggle/nowt/commit/5f3bb8309f13346d27d8c72d342f6a82789957ab))
+ - **BREAKING** **FEAT**(kosmos-dart): read a vault's daily limit. ([6246a318](https://github.com/maxiggle/nowt/commit/6246a3187454e8b9317c8c247019ce204e97e573))
+
 ## 0.1.2
 
  - **FIX**(kosmos-dart): reject gnot amounts too large for an int. ([34adae61](https://github.com/maxiggle/gnowt/commit/34adae612ef1633a358803b0f8341af34cc4e8b7))

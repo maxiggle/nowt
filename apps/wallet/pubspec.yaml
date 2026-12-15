@@ -39,7 +39,7 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.3.2
   http: ^1.6.0
-  kosmos_dart: ^0.1.2
+  kosmos_dart: ^0.2.0
   mobile_scanner: ^7.5.1
   nowt_store: ^0.1.0
   pointycastle: ^4.0.0
